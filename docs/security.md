@@ -1,0 +1,93 @@
+# Security
+
+Security rules for the whole app. Details live in the topic docs: [auth.md](auth.md) for login, tokens and cookies, [errors-and-validation.md](errors-and-validation.md) for input validation and safe error responses, and [admin.md](admin.md) for what the admin area exposes.
+
+## Secrets
+
+- Secrets live in environment variables, never in code or the repo.
+- `.env` and `.env.*` are gitignored. `.env.example` is checked in as a template with placeholder values and a comment for each variable.
+- When a variable is added, add it to the matching `.env.example` in the same change.
+- Client variables prefixed `VITE_` are bundled into the browser code and are public. Never put a secret in a `VITE_` variable.
+- Secrets are never logged and never returned in an API response (see [admin.md](admin.md#what-the-admin-never-sees)).
+
+### Server variables
+
+| Variable                | Secret | Purpose                                                    | In `server/.env.example` |
+| ----------------------- | ------ | ---------------------------------------------------------- | ------------------------ |
+| `NODE_ENV`              | No     | `development` or `production`                              | Yes                      |
+| `PORT`                  | No     | Port the API listens on                                    | Yes                      |
+| `CLIENT_URL`            | No     | The allowed CORS origin                                    | Yes                      |
+| `DATABASE_URL`          | Yes    | Postgres connection string for Prisma                      | Yes                      |
+| `JWT_SECRET`            | Yes    | Signs access tokens; at least 32 random bytes              | Not yet                  |
+| `ADMIN_PATH`            | Yes    | The secret admin route                                     | Not yet                  |
+| `CLOUDINARY_CLOUD_NAME` | No     | Cloudinary account                                         | Not yet                  |
+| `CLOUDINARY_API_KEY`    | No     | Cloudinary key, sent with signed uploads                   | Not yet                  |
+| `CLOUDINARY_API_SECRET` | Yes    | Signs uploads and calls the Admin API; server only         | Not yet                  |
+
+The server validates its environment with Zod at startup and refuses to start if a required variable is missing or malformed (for example, `JWT_SECRET` shorter than 32 bytes).
+
+## JWT secret
+
+- `JWT_SECRET` is at least 32 random bytes from a secure generator, for example `openssl rand -base64 48`. Never a word, phrase or reused value.
+- Each environment (development, production) has its own secret.
+- **On suspected compromise, rotate it:** generate a new secret, deploy it, and delete all `admin_session` rows. Every existing access token then fails verification and every refresh token finds no session, so the owner must log in again.
+
+## Passwords
+
+Hashed with bcrypt at cost 12; the plain password is never stored or logged. Login is locked for 15 minutes after 5 failures. See [auth.md](auth.md#passwords).
+
+## CORS
+
+- CORS allows only the known client origin, `CLIENT_URL`. No wildcard, and no reflecting the request's `Origin` back.
+- `credentials: true` is set, because auth uses cookies. Browsers only allow this with an exact origin.
+- Requests from any other origin get no CORS headers.
+
+## Security headers
+
+`helmet` sets the security headers on every response: `Content-Security-Policy`, `Strict-Transport-Security`, `X-Content-Type-Options: nosniff`, `Referrer-Policy`, frame protection and others.
+
+- The Content-Security-Policy must allow images from Cloudinary (`res.cloudinary.com`) and admin uploads to `api.cloudinary.com`. The exact policy is TBD.
+- HTTPS only in production; HSTS tells browsers to never use plain HTTP.
+- The admin path also sends `X-Robots-Tag: noindex`.
+
+## Rate limiting
+
+Rate limits stop brute force and abuse. They are applied per IP.
+
+| Route                              | Why                                  | Limit |
+| ---------------------------------- | ------------------------------------ | ----- |
+| `POST /api/v1/admin/auth/login`    | Password guessing                    | TBD   |
+| `POST /api/v1/admin/auth/refresh`  | Token guessing                       | TBD   |
+| `PUT /api/v1/admin/auth/password`  | Guessing the current password        | TBD   |
+| `POST /api/v1/subscribers`         | Spam sign-ups                        | TBD   |
+
+Over the limit, the API returns `429 RATE_LIMITED` with a `Retry-After` header. If the app runs behind a proxy, Express's `trust proxy` must be set so the limit uses the real client IP.
+
+## Escaping user-generated content
+
+Everything stored in the database is treated as untrusted when rendered, including content the owner wrote.
+
+- React escapes text by default. Render post blocks, profile fields and other stored text as normal JSX text.
+- Never use `dangerouslySetInnerHTML` with stored content. If rich text is ever needed, sanitize it first (for example with DOMPurify); that is TBD.
+- `PRE` (code) blocks are rendered as text inside `<pre><code>`, never as HTML.
+- Links from stored content (social links, project links, résumé URL) must be `http:` or `https:`, checked in the Zod schema, so a `javascript:` URL can never be saved. External links open with `rel="noopener noreferrer"`.
+- The subscriber CSV export escapes cells that start with `=`, `+`, `-` or `@`, so a crafted email can't run as a spreadsheet formula.
+
+## Other protections
+
+Covered in other docs, listed here for completeness:
+
+- **Input validation:** every request is validated with Zod before a controller runs ([errors-and-validation.md](errors-and-validation.md)).
+- **Safe errors:** no raw messages or stack traces reach the client ([errors-and-validation.md](errors-and-validation.md#what-is-sent-and-what-is-logged)).
+- **Cookies and CSRF:** `HttpOnly`, `Secure`, `SameSite=Strict` cookies and a double-submit CSRF token ([auth.md](auth.md#cookies)).
+- **Owner scoping:** every admin query filters by the session's owner id ([database.md](database.md#owner-scoping)).
+- **SQL injection:** queries go through Prisma, which uses parameters. Raw SQL, if ever needed, uses `$queryRaw` with tagged templates, never string concatenation.
+- **Uploads:** signed Cloudinary uploads; the server verifies each asset with the Cloudinary Admin API before saving it ([database.md](database.md#image-uploads-cloudinary)).
+
+## Payments (not in scope)
+
+The app has no payments, checkout or customer accounts today. If Stripe is ever added:
+
+- Verify every webhook's signature with `stripe.webhooks.constructEvent` and the webhook signing secret before trusting any payload. The webhook route needs the raw request body, so it must not go through the JSON parser.
+- Rate-limit checkout routes.
+- Keep the Stripe secret key and webhook secret in environment variables.

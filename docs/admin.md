@@ -1,0 +1,148 @@
+# Admin
+
+The admin area is where the site owner manages all content. It is gated by the `ADMIN` role on both the server and the client. See [auth.md](auth.md) for login and sessions, [api.md](api.md#admin-routes) for the endpoints, and [ui.md](ui.md#admin-area-layout-patterns) for the layout patterns.
+
+## Where it lives
+
+- On the client, the admin UI is a route group under the secret path from `ADMIN_PATH` (for example `/studio-7f3k9`), not under a guessable `/admin`. Below, `<admin>` stands for that path.
+- The admin pages are lazy-loaded as a separate bundle, so none of their code ships with the public site.
+- The public site has no links to the admin area. The path is left out of the sitemap and served with `X-Robots-Tag: noindex`.
+- The admin UI only calls the admin API routes under `/api/v1/admin`.
+
+**TBD:** the client needs the path at build time (e.g. a `VITE_ADMIN_PATH` variable). If the route is declared in the public router, the path string ends up in the public bundle even though the admin code doesn't. Decide how to keep it out, for example by having the server serve a separate admin entry only on that path.
+
+## Access
+
+1. Visiting `<admin>` while logged out shows the password page.
+2. After login, and on every load, the client calls `GET /api/v1/admin/auth/me`. If it fails (after one refresh attempt), the password page is shown again.
+3. The client-side role check only decides which UI is shown.
+4. Every admin action is authorised on the server by `requireAdmin` (a valid JWT, a live session and the `ADMIN` role) before any query runs.
+
+The secret path only hides the area. The password and session protect it.
+
+## What the admin never sees
+
+- The password hash, session tokens or refresh tokens.
+- The Cloudinary API secret or any other server secret.
+
+These are never included in any API response, even to the owner. Subscriber emails appear only inside the admin area and the CSV export, never on public routes.
+
+## Pages
+
+All pages sit inside the admin shell (side navigation and top bar). Every page shows a loading state while it fetches, and a `401` on any request sends the owner back to the password page.
+
+### Password page
+
+| | |
+| --- | --- |
+| **Route** | `<admin>` when logged out |
+| **API** | `POST /admin/auth/login`, `GET /admin/auth/me` |
+| **Empty state** | n/a |
+| **Error states** | Wrong password: "Invalid password" under the field. Locked (`423`): a lockout message telling the owner to try again later; the form is disabled. Rate limited (`429`): "Too many attempts, try again shortly." |
+
+### Dashboard
+
+| | |
+| --- | --- |
+| **Route** | `<admin>` (logged in) |
+| **API** | `GET /admin/stats`, `GET /admin/posts?sort=updatedAt&limit=5` |
+| **Shows** | Stat cards for published posts, drafts, journal entries and active subscribers, plus recent posts linking to the editor. |
+| **Empty state** | No posts yet: zero counts and a "Write your first post" button. |
+| **Error states** | Stats or posts fail to load: the affected card shows an error with a retry button; the rest of the page still works. |
+| **TBD** | More metrics, such as page views. |
+
+### Posts list
+
+| | |
+| --- | --- |
+| **Route** | `<admin>/posts` |
+| **API** | `GET /admin/posts` (filters: `status`, `type`, `category`, search; paginated), `GET /admin/categories`, `DELETE /admin/posts/:id` |
+| **Shows** | A table of blog posts and journal entries with title, type, category, status badge (Draft / Published), published date and row actions (edit, preview, delete). |
+| **Empty state** | No posts: "No posts yet" and a "New post" button. Filters match nothing: "No posts match these filters" and a clear-filters link. |
+| **Error states** | List fails to load: inline error with retry. Delete fails: error toast; the row stays. |
+
+### Post editor
+
+| | |
+| --- | --- |
+| **Route** | `<admin>/posts/new`, `<admin>/posts/:id` |
+| **API** | `GET /admin/posts/:id`, `POST /admin/posts`, `PATCH /admin/posts/:id`, `PUT /admin/posts/:id/blocks`, `DELETE /admin/posts/:id`, `GET /admin/categories`, `GET /admin/media` (picker), media upload endpoints |
+| **Fields** | Type (blog / journal), title, slug, excerpt, category, read time, cover image, location (journal only), featured flag (blog only), status. |
+| **Body** | Blocks (paragraph, heading, code, quote, image) that can be added, reordered by drag and drop and removed. Image blocks pick from the media library or upload a new image. |
+| **Actions** | Save as draft, Publish / Unpublish (publishing sets the published date), Preview, Delete. |
+| **Preview** | Renders the post with the same components as the public post page, so it looks exactly as it will when published. Works for drafts. |
+| **Empty state** | New post: empty form with one empty paragraph block. |
+| **Error states** | Validation (`400`): inline errors on each field. Slug taken (`409 SLUG_TAKEN`): error on the slug field. Post not found (`404`): "This post doesn't exist" with a link back to the list. Save fails: error toast; the form keeps the owner's changes. |
+| **TBD** | Autosaving drafts; scheduled publishing. |
+
+Saving a post with new fields and blocks writes both in one transaction (see [database.md](database.md#transactions)).
+
+### Categories
+
+| | |
+| --- | --- |
+| **Route** | `<admin>/categories` |
+| **API** | `GET /admin/categories`, `POST /admin/categories`, `PATCH /admin/categories/:id`, `DELETE /admin/categories/:id` |
+| **Shows** | Categories grouped by section (Blog, Journal), with post counts. Add, rename and delete. |
+| **Empty state** | A section with no categories: "No categories yet" and an add button. |
+| **Error states** | Name already used in that section (`409`): inline error. Delete a category with posts (`409 CATEGORY_HAS_POSTS`): the dialog explains that its posts must be moved or deleted first, and shows how many there are. |
+
+### Profile
+
+| | |
+| --- | --- |
+| **Route** | `<admin>/profile` |
+| **API** | `GET` / `PATCH /admin/profile`; for each list (`social-links`, `facts`, `story-paragraphs`, `skills`, `projects`, `experiences`, `services`): `GET`, `POST`, `PATCH /:id`, `DELETE /:id`, `PUT /order`; `GET /admin/media` for the photo and project images |
+| **Shows** | Profile fields (name, role, tagline, intro, quote, email, latest trip, photo, résumé link), then one section per list. Each list item can be added, edited, deleted and reordered by drag and drop. Projects have an image. |
+| **Empty state** | A list with no items: a short prompt and an add button. |
+| **Error states** | Validation: inline errors. Reorder fails: the list snaps back to its saved order and an error toast is shown. |
+
+### Media library
+
+| | |
+| --- | --- |
+| **Route** | `<admin>/media` |
+| **API** | `GET /admin/media`, `POST /admin/media/sign`, upload to Cloudinary, `POST /admin/media`, `PATCH /admin/media/:id`, `DELETE /admin/media/:id` |
+| **Shows** | A grid of images with a signed-upload dropzone and upload progress. Selecting an image shows its details, editable alt text, and where it is used. |
+| **Empty state** | No images: the dropzone with "Upload your first image". |
+| **Error states** | Wrong type or too large: rejected before upload with the allowed types (jpg, png, webp, avif) and size limit. Upload or verification fails: error on that tile, with retry. Delete an image used in a post (`409 MEDIA_IN_USE`): the dialog names the posts that use it; it can't be deleted until removed from them. |
+| **TBD** | "Where it is used" needs an endpoint or field that lists each image's references (owner photo, covers, project images, post blocks). Not yet in [api.md](api.md). |
+
+### Subscribers
+
+| | |
+| --- | --- |
+| **Route** | `<admin>/subscribers` |
+| **API** | `GET /admin/subscribers` (search, pagination), `PATCH /admin/subscribers/:id`, `GET /admin/subscribers/export` |
+| **Shows** | A table with email, sign-up source, sign-up date and active status. Deactivate a subscriber; export the list as CSV. |
+| **Empty state** | No subscribers: "No subscribers yet". Search matches nothing: "No subscribers match". |
+| **Error states** | List fails: inline error with retry. Export fails: error toast. |
+
+### Account
+
+| | |
+| --- | --- |
+| **Route** | `<admin>/account`; logout is also in the top bar |
+| **API** | `PUT /admin/auth/password`, `POST /admin/auth/logout` |
+| **Shows** | Change password (current password, new password, confirm). Changing it logs out every other device. Log out. |
+| **Error states** | Wrong current password: inline error. New password under 12 characters or over 72 bytes: inline error. |
+
+## UI patterns
+
+See [ui.md](ui.md#admin-area-layout-patterns).
+
+- An admin shell with side navigation and a top bar.
+- Data tables with search, filters and status badges.
+- Forms built with react-hook-form and the shared Zod schemas, with inline errors (see [errors-and-validation.md](errors-and-validation.md#rendering-validation-errors-on-the-client)).
+- A confirm dialog before every delete.
+- Toasts for save, publish and delete.
+- A warning when leaving a page with unsaved changes.
+
+## TBD
+
+- An audit log of admin actions.
+- Autosaving drafts.
+- Scheduled publishing.
+- More dashboard metrics, such as page views.
+- Showing where each image is used (needs an API endpoint).
+- Keeping the secret path out of the public bundle.

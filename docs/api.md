@@ -1,0 +1,396 @@
+# API
+
+The Express API is REST and versioned under `/api/v1`. It owns all business logic; the client only talks to it over HTTP. See [architecture.md](architecture.md) for the server layers, [auth.md](auth.md) for login and tokens, and [database.md](database.md) for the data behind each resource.
+
+## Conventions
+
+- Resources are plural nouns: `/api/v1/posts`, `/api/v1/categories`, `/api/v1/subscribers`.
+- `/profile` is the one singular resource, because the site has a single owner.
+- Admin resources sit under `/api/v1/admin`. In the tables below, `/admin/...` is short for `/api/v1/admin/...`.
+
+| Verb     | Action                                                            |
+| -------- | ----------------------------------------------------------------- |
+| `GET`    | Read                                                              |
+| `POST`   | Create                                                            |
+| `PATCH`  | Update part of a record                                           |
+| `PUT`    | Replace a whole set, such as a post's blocks or a list's order    |
+| `DELETE` | Remove                                                            |
+
+## Response shape
+
+Every JSON response follows one shape.
+
+**Success**
+
+```json
+{ "success": true, "data": { "id": 12, "title": "..." } }
+```
+
+List endpoints add `meta`:
+
+```json
+{
+  "success": true,
+  "data": [ ... ],
+  "meta": { "page": 1, "limit": 12, "total": 37 }
+}
+```
+
+**Failure**
+
+```json
+{
+  "success": false,
+  "error": {
+    "code": "POST_NOT_FOUND",
+    "message": "Post not found"
+  }
+}
+```
+
+`details` is present only for validation errors, and holds the Zod issues:
+
+```json
+{
+  "success": false,
+  "error": {
+    "code": "VALIDATION_ERROR",
+    "message": "Invalid request body",
+    "details": [
+      { "path": ["title"], "message": "Required" }
+    ]
+  }
+}
+```
+
+- Deletes return `200` with `"data": null`, so they follow the shape too.
+- The only non-JSON response is the subscriber CSV export.
+
+## Pagination
+
+List endpoints take `page` and `limit` query parameters and return `meta: { page, limit, total }`.
+
+| Setting        | Value |
+| -------------- | ----- |
+| Default `page` | TBD (1 is the natural choice) |
+| Default `limit`| TBD   |
+| Maximum `limit`| TBD   |
+
+## Status codes
+
+| Status | Meaning                                                                                                    |
+| ------ | ---------------------------------------------------------------------------------------------------------- |
+| `200`  | OK                                                                                                         |
+| `201`  | Created, with the new record in `data`                                                                     |
+| `400`  | Validation failed                                                                                          |
+| `401`  | Not logged in, or the token is expired or invalid                                                          |
+| `403`  | Logged in but not allowed                                                                                  |
+| `404`  | Not found. Also returned for a draft requested on a public route, and for a record outside the owner's scope. |
+| `409`  | Conflict: the slug is taken, a category still has posts, or an image is still used in a post               |
+| `423`  | Account locked after too many failed logins                                                                |
+| `429`  | Rate limited                                                                                               |
+| `500`  | Unexpected error. The message is generic; the details go to the log only.                                  |
+
+## Error codes
+
+| Code                    | Status | When                                                         |
+| ----------------------- | ------ | ------------------------------------------------------------ |
+| `VALIDATION_ERROR`      | 400    | Request body, params or query fail Zod validation.           |
+| `UNAUTHORIZED`          | 401    | No access token, or it is expired or invalid; session revoked. |
+| `INVALID_PASSWORD`      | 401    | Login with a wrong password.                                 |
+| `INVALID_REFRESH_TOKEN` | 401    | Refresh token missing, expired, unknown or reused.           |
+| `FORBIDDEN`             | 403    | Role is not `ADMIN`.                                         |
+| `CSRF_INVALID`          | 403    | CSRF header missing or doesn't match the cookie.             |
+| `NOT_FOUND`             | 404    | Unknown route.                                               |
+| `POST_NOT_FOUND`        | 404    | No post with that slug or id, or it is a draft on a public route. |
+| `CATEGORY_NOT_FOUND`    | 404    | No category with that id.                                    |
+| `MEDIA_NOT_FOUND`       | 404    | No media row with that id, or the asset isn't on Cloudinary. |
+| `SUBSCRIBER_NOT_FOUND`  | 404    | No subscriber with that id.                                  |
+| `RECORD_NOT_FOUND`      | 404    | A profile-list item doesn't exist; also Prisma `P2025`.      |
+| `SLUG_TAKEN`            | 409    | Another post already uses that slug.                         |
+| `CATEGORY_HAS_POSTS`    | 409    | Deleting a category that still has posts.                    |
+| `MEDIA_IN_USE`          | 409    | Deleting an image still used in a post block.                |
+| `CONFLICT`              | 409    | Any other unique-constraint clash (Prisma `P2002`).          |
+| `ACCOUNT_LOCKED`        | 423    | `locked_until` is in the future.                             |
+| `RATE_LIMITED`          | 429    | Too many requests from this IP.                              |
+| `INTERNAL_ERROR`        | 500    | Anything unexpected.                                         |
+
+The specific codes beyond those in the spec (everything except `POST_NOT_FOUND`) are proposals; adjust them as the code is written, and keep this table in sync.
+
+## Structure
+
+Each request flows:
+
+```
+route → middleware (validate, requireAdmin) → controller → service → Prisma
+```
+
+- **Controllers** stay thin: read the validated input, call one service function, send the response.
+- **Services** hold all logic: transactions, Cloudinary calls, slug checks and ownership filters.
+- **Validators:** Zod schemas live in `shared/src/validators`. The server's `validate` middleware and the admin forms import the same schemas, and request and response types are inferred from them with `z.infer`.
+- **Errors:** a central error handler turns thrown `AppError(status, code, message)` objects and Prisma errors into the error shape:
+  - `P2002` (unique constraint) → `409`
+  - `P2025` (record not found) → `404`
+  - anything else → `500 INTERNAL_ERROR`, details logged only.
+
+Folders, under `server/`: `src/routes`, `src/controllers`, `src/services`, `src/middleware`. Validators are in `shared/src/validators`.
+
+## Public routes
+
+No auth. They only ever return `PUBLISHED` posts and public fields.
+
+| Method | Path                                                              | Returns                                                                                   |
+| ------ | ----------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| `GET`  | `/api/v1/profile`                                                 | The owner's profile with socials, facts, story, skills, projects, experience and services. |
+| `GET`  | `/api/v1/posts?type=BLOG\|JOURNAL&category=&featured=&page=&limit=` | Paginated list of published posts.                                                      |
+| `GET`  | `/api/v1/posts/:slug`                                             | One post with its category and ordered blocks.                                           |
+| `GET`  | `/api/v1/posts/:slug/related`                                     | "Keep reading": 3 posts of the same type.                                                |
+| `GET`  | `/api/v1/categories?section=BLOG\|JOURNAL`                        | Categories with post counts, for the filter pills.                                       |
+| `POST` | `/api/v1/subscribers`                                             | Newsletter sign-up (upsert on email). Rate-limited.                                       |
+
+`POST /api/v1/subscribers` returns the same `200` whether the email is new or already subscribed, so the route can't be used to check who is on the list.
+
+Unsubscribe link: TBD. It needs a signed token.
+
+### Example: list posts
+
+```http
+GET /api/v1/posts?type=BLOG&category=engineering&page=1&limit=12
+```
+
+```json
+{
+  "success": true,
+  "data": [
+    {
+      "id": 12,
+      "slug": "shipping-a-portfolio",
+      "title": "Shipping a portfolio",
+      "excerpt": "What I learned building this site.",
+      "postType": "BLOG",
+      "publishedAt": "2026-11-20T09:00:00.000Z",
+      "readTimeMin": 6,
+      "isFeatured": true,
+      "category": { "id": 3, "name": "Engineering" },
+      "cover": { "secureUrl": "https://res.cloudinary.com/...", "width": 2100, "height": 900, "altText": "Desk with a laptop" }
+    }
+  ],
+  "meta": { "page": 1, "limit": 12, "total": 37 }
+}
+```
+
+### Example: sign up
+
+```http
+POST /api/v1/subscribers
+Content-Type: application/json
+
+{ "email": "reader@example.com", "source": "POST" }
+```
+
+```json
+{ "success": true, "data": null }
+```
+
+## Auth routes
+
+See [auth.md](auth.md) for the full flow, cookies and CSRF.
+
+| Method | Path                            | Purpose                                                   |
+| ------ | ------------------------------- | --------------------------------------------------------- |
+| `POST` | `/api/v1/admin/auth/login`      | Check the password, create a session, set cookies.        |
+| `POST` | `/api/v1/admin/auth/refresh`    | Rotate the refresh token and issue a new access token.    |
+| `POST` | `/api/v1/admin/auth/logout`     | Delete the session and clear cookies.                     |
+| `GET`  | `/api/v1/admin/auth/me`         | `200` if logged in; used by the admin app on load.        |
+| `PUT`  | `/api/v1/admin/auth/password`   | Change the password (needs the current one); deletes other sessions. |
+
+### Example: login
+
+```http
+POST /api/v1/admin/auth/login
+Content-Type: application/json
+
+{ "password": "correct horse battery staple" }
+```
+
+Success: `200`, with `Set-Cookie` headers for the access, refresh and CSRF cookies.
+
+```json
+{ "success": true, "data": { "owner": { "id": 1, "name": "..." } } }
+```
+
+Locked account: `423`.
+
+```json
+{ "success": false, "error": { "code": "ACCOUNT_LOCKED", "message": "Too many failed attempts. Try again later." } }
+```
+
+## Admin routes
+
+Every route needs a valid access token and the `ADMIN` role, checked by the `requireAdmin` middleware. State-changing requests also send the CSRF header. Every query is scoped to the logged-in owner.
+
+### Posts
+
+| Method   | Path                       | Notes                                                             |
+| -------- | -------------------------- | ----------------------------------------------------------------- |
+| `GET`    | `/admin/posts`             | Includes drafts. Filters: `status`, `type`, `category`; paginated. |
+| `POST`   | `/admin/posts`             | Create a post.                                                    |
+| `GET`    | `/admin/posts/:id`         | One post with its blocks.                                         |
+| `PATCH`  | `/admin/posts/:id`         | Update fields, including `status` (`DRAFT` / `PUBLISHED`). Publishing sets `published_at`. |
+| `DELETE` | `/admin/posts/:id`         | Delete the post and its blocks.                                   |
+| `PUT`    | `/admin/posts/:id/blocks`  | Replace all blocks in one transaction.                            |
+
+```http
+PUT /api/v1/admin/posts/12/blocks
+Content-Type: application/json
+X-CSRF-Token: ...
+
+{
+  "blocks": [
+    { "blockType": "P", "content": "Intro paragraph." },
+    { "blockType": "H2", "content": "Why I built it" },
+    { "blockType": "IMAGE", "mediaId": 41 }
+  ]
+}
+```
+
+```json
+{
+  "success": true,
+  "data": [
+    { "id": 301, "position": 0, "blockType": "P", "content": "Intro paragraph." },
+    { "id": 302, "position": 1, "blockType": "H2", "content": "Why I built it" },
+    { "id": 303, "position": 2, "blockType": "IMAGE", "media": { "id": 41, "secureUrl": "https://res.cloudinary.com/...", "altText": "..." } }
+  ]
+}
+```
+
+Positions come from the array order.
+
+### Categories
+
+| Method   | Path                     | Notes                                     |
+| -------- | ------------------------ | ----------------------------------------- |
+| `GET`    | `/admin/categories`      | All categories.                           |
+| `POST`   | `/admin/categories`      | Create.                                   |
+| `PATCH`  | `/admin/categories/:id`  | Update.                                   |
+| `DELETE` | `/admin/categories/:id`  | `409 CATEGORY_HAS_POSTS` if it still has posts. |
+
+```http
+DELETE /api/v1/admin/categories/3
+X-CSRF-Token: ...
+```
+
+```json
+{ "success": false, "error": { "code": "CATEGORY_HAS_POSTS", "message": "This category still has posts" } }
+```
+
+### Profile
+
+| Method  | Path              | Notes                      |
+| ------- | ----------------- | -------------------------- |
+| `GET`   | `/admin/profile`  | The owner's profile fields. |
+| `PATCH` | `/admin/profile`  | Update profile fields.     |
+
+```http
+PATCH /api/v1/admin/profile
+Content-Type: application/json
+X-CSRF-Token: ...
+
+{ "tagline": "Building calm software", "photoMediaId": 42 }
+```
+
+```json
+{ "success": true, "data": { "id": 1, "tagline": "Building calm software", "photo": { "id": 42, "secureUrl": "https://res.cloudinary.com/..." } } }
+```
+
+### Profile lists
+
+Lists: `social-links`, `facts`, `story-paragraphs`, `skills`, `projects`, `experiences`, `services`. Each one has:
+
+| Method   | Path                    | Notes                     |
+| -------- | ----------------------- | ------------------------- |
+| `GET`    | `/admin/<list>`         | All items, in display order. |
+| `POST`   | `/admin/<list>`         | Create an item.           |
+| `PATCH`  | `/admin/<list>/:id`     | Update an item.           |
+| `DELETE` | `/admin/<list>/:id`     | Delete an item.           |
+| `PUT`    | `/admin/<list>/order`   | Save a new display order. |
+
+```http
+PUT /api/v1/admin/skills/order
+Content-Type: application/json
+X-CSRF-Token: ...
+
+{ "ids": [7, 3, 5, 1] }
+```
+
+```json
+{ "success": true, "data": [ { "id": 7, "position": 0 }, { "id": 3, "position": 1 }, { "id": 5, "position": 2 }, { "id": 1, "position": 3 } ] }
+```
+
+### Media
+
+| Method   | Path                 | Notes                                                                                   |
+| -------- | -------------------- | --------------------------------------------------------------------------------------- |
+| `GET`    | `/admin/media`       | The media library; paginated.                                                           |
+| `POST`   | `/admin/media/sign`  | Returns a short-lived Cloudinary upload signature.                                      |
+| `POST`   | `/admin/media`       | Saves the image after checking it with the Cloudinary Admin API.                        |
+| `PATCH`  | `/admin/media/:id`   | Edit the alt text.                                                                      |
+| `DELETE` | `/admin/media/:id`   | `409 MEDIA_IN_USE` if a post block uses it. Deletes from Cloudinary after the database delete succeeds. |
+
+```http
+POST /api/v1/admin/media/sign
+X-CSRF-Token: ...
+```
+
+```json
+{ "success": true, "data": { "signature": "a1b2...", "timestamp": 1796544000, "folder": "portfolio/", "apiKey": "123456789", "cloudName": "..." } }
+```
+
+```http
+POST /api/v1/admin/media
+Content-Type: application/json
+X-CSRF-Token: ...
+
+{ "publicId": "portfolio/desk-setup", "altText": "Desk with a laptop" }
+```
+
+`201`:
+
+```json
+{ "success": true, "data": { "id": 42, "cloudinaryPublicId": "portfolio/desk-setup", "secureUrl": "https://res.cloudinary.com/...", "width": 2100, "height": 900, "format": "webp", "bytes": 184320, "altText": "Desk with a laptop" } }
+```
+
+See [database.md](database.md#image-uploads-cloudinary) for the full upload flow.
+
+### Subscribers
+
+| Method  | Path                          | Notes                          |
+| ------- | ----------------------------- | ------------------------------ |
+| `GET`   | `/admin/subscribers`          | Search (`q`) and pagination.   |
+| `PATCH` | `/admin/subscribers/:id`      | Deactivate (`isActive: false`). |
+| `GET`   | `/admin/subscribers/export`   | CSV download (not JSON).       |
+
+```http
+PATCH /api/v1/admin/subscribers/88
+Content-Type: application/json
+X-CSRF-Token: ...
+
+{ "isActive": false }
+```
+
+```json
+{ "success": true, "data": { "id": 88, "email": "reader@example.com", "isActive": false } }
+```
+
+The export responds with `Content-Type: text/csv` and `Content-Disposition: attachment; filename="subscribers.csv"`. Columns: TBD.
+
+### Stats
+
+| Method | Path            | Notes                                         |
+| ------ | --------------- | --------------------------------------------- |
+| `GET`  | `/admin/stats`  | Counts for the dashboard stat cards.          |
+
+```json
+{ "success": true, "data": { "publishedPosts": 33, "drafts": 4, "journalEntries": 12, "activeSubscribers": 212 } }
+```

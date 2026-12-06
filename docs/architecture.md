@@ -1,0 +1,63 @@
+# Architecture
+
+My-Portfolio is a PERN (Postgres, Express, React, Node) app written in TypeScript. It lives in one repo with three parts: `client`, `server` and `shared`.
+
+## Overview
+
+```
+┌──────────────────────┐   HTTP / JSON   ┌───────────────────────────┐   Prisma   ┌──────────┐
+│ client               │ ──────────────▶ │ server                    │ ─────────▶ │ Postgres │
+│ React + Vite SPA     │ ◀────────────── │ Express + Node, REST API  │ ◀───────── │          │
+└──────────────────────┘                 └───────────────────────────┘            └──────────┘
+           ▲                                          ▲
+           └────── shared (types, Zod schemas) ───────┘
+```
+
+- **server** exposes a REST API and owns all business logic. It is the only part that talks to the database, using Prisma.
+- **client** is a single-page app. It talks only to the API and never touches the database directly.
+- **shared** holds the types and Zod schemas both sides use, so request and response shapes and their validation are defined once.
+
+## Server
+
+Express + Node + Postgres + Prisma.
+
+| Folder                    | Responsibility                                                                          |
+| ------------------------- | --------------------------------------------------------------------------------------- |
+| `/server/src/routes`      | Map HTTP method and path to middleware and a controller. No logic.                      |
+| `/server/src/middleware`  | Cross-cutting request handling: validation, `requireAdmin`, rate limiting, the central error handler. |
+| `/server/src/controllers` | Thin: read the validated input, call one service function, send the response.           |
+| `/server/src/services`    | All business logic: transactions, Cloudinary calls, slug checks, ownership filters. Queries Prisma. |
+
+The Prisma schema is `server/prisma/schema.prisma`.
+
+A request flows one way: `route → middleware → controller → service → Prisma → Postgres`. Each layer calls only the one below it. See [api.md](api.md) for the routes and response shape.
+
+## Client
+
+React + Vite single-page app.
+
+| Folder                              | Responsibility                                                         |
+| ----------------------------------- | ---------------------------------------------------------------------- |
+| `/client/src/pages`                 | One component per route. Arranges feature components and fetches data; no raw styling beyond layout. |
+| `/client/src/components/<area>`     | Feature components for one area (`core`, `content`, `blog`, `forms`, `navigation`), built from UI primitives. |
+| `/client/src/components/admin`      | Admin-only components. Never imported by public pages.                 |
+| `/client/src/components/ui`         | shadcn UI primitives with no feature or business knowledge.            |
+
+Dependencies point down: pages use feature components, feature components use UI primitives. UI primitives never import from feature components or pages. See [ui.md](ui.md) for the full component conventions.
+
+## Shared
+
+`/shared` contains the code used by both client and server:
+
+| Folder                   | Contents                                                                                   |
+| ------------------------ | ------------------------------------------------------------------------------------------ |
+| `/shared/src/validators` | Zod schemas for request bodies, params and queries. The server validates requests with them; the admin forms use them with react-hook-form. |
+| `/shared/src`            | Types used by both sides, such as API response shapes. Request types are inferred from the schemas with `z.infer`, not written by hand. |
+
+Put a type or schema here when both sides need it; keep side-specific ones in their own package. `shared` must not depend on `client` or `server`, and must not import anything server-only (Prisma, Node APIs), because it is bundled into the client.
+
+## Naming
+
+- **Files:** kebab-case, e.g. `project-card.tsx`, `auth-middleware.ts`.
+- **Components:** PascalCase, e.g. `ProjectCard`.
+- **Types and interfaces:** PascalCase, e.g. `ProjectResponse`.
