@@ -13,6 +13,15 @@ My-Portfolio stores its data in PostgreSQL and talks to it through Prisma ORM (P
 
 Prisma models are PascalCase (`PostBlock`). Tables and columns are snake_case (`post_block`, `read_time_min`), which is the naming the SQL below uses.
 
+## Demo data (seed)
+
+`server/prisma/seed.ts` fills an empty development database with demo content: one site owner ("Alex Morgan", `hello@example.com`) with a full profile, 5 categories, and 9 posts (3 featured blog posts, 4 journal posts, and 1 journal draft that must never appear publicly). It has no images.
+
+- Run it with `npm run db:seed -w server` (it's registered as `migrations.seed` in `prisma.config.ts`, so `npx prisma migrate reset` also runs it).
+- It does nothing if a site owner already exists, so it never mixes with real content.
+- The seeded owner's `passwordHash` is a placeholder that can never verify: nobody can log in to the admin with seed data.
+- Tests don't use it; they seed what they need into the `_test` database.
+
 ## Data model
 
 There are 14 tables. Every table has an integer identity primary key `id` and `createdAt` / `updatedAt` timestamps. (The ER diagram below writes each primary key as `id`; the source diagram called them `owner_id`, `post_id` and so on, which is the same column. Foreign keys keep the `<table>_id` names.)

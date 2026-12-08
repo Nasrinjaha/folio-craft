@@ -112,6 +112,16 @@ throw new AppError(404, 'POST_NOT_FOUND', 'Post not found');
 
 In a `catch`, the error is `unknown`; narrow it (`error instanceof Error`) before using it.
 
+## Data fetching (client)
+
+The client fetches with **TanStack Query** (`@tanstack/react-query`).
+
+- **Requests** go through `apiGet<T>(path, { signal })` in `client/src/lib/api.ts`. It returns `data` from `{ success, data }`, and otherwise throws an `ApiError` with `status`, `code`, `message` and `details` (a network failure is `status 0`, code `NETWORK_ERROR`).
+- **Hooks** live in `client/src/hooks/queries.ts`, one per resource, with stable keys: `['profile']`, `['posts', params]`. Pages call the hooks; components get data as props.
+- **Defaults** (`lib/query-client.ts`): data is fresh for 5 minutes; network and 5xx errors are retried once; 4xx errors are never retried.
+- **Parallel:** a page calls all its hooks at the top, so the requests start together (`async-parallel`). Each section renders its own pending, error or empty state.
+- **Errors in the UI:** branch on `error.code` for specific messages (`PROFILE_NOT_FOUND`), and show the provisional ErrorState with `refetch` as the retry (see [ui.md](ui.md#shared-state-rules)).
+
 ## Shared types
 
 Types used by both client and server are defined once in `/shared` and imported from `@my-portfolio/shared`. Never copy a type into `client` or `server`. Request types are inferred from the Zod schemas in `shared/src/validators` with `z.infer` (see [architecture.md](architecture.md#shared)).
@@ -162,6 +172,7 @@ The client's components are tested with **Vitest**, **Testing Library** and **js
 - **Types:** `client/tsconfig.test.json` is part of `tsc -b`, so `npm run typecheck` checks the tests too.
 - **Query like a user:** by role and accessible name (`getByRole('button', { name: 'Next slide' })`), not by class or test id. Checking the name also tests the ARIA.
 - **Interaction:** `@testing-library/user-event` for clicks and keys (Tab, Space, Enter, arrows). Use fake timers (`vi.useFakeTimers()`) for timed behaviour such as autoplay.
+- **Pages:** `renderApp(path)` in `client/test/helpers/render.tsx` renders the real route table in a memory router with a fresh `QueryClient` (retries off). `stubApi()` in `client/test/helpers/api.ts` stubs `fetch` per API path with typed fixtures, a `'pending'` reply for loading states, or a function so a test can change the reply before a retry. Components that use `<Link>` render with `renderWithRouter()`.
 - **What to cover for a component:** it renders its content, key variants set the right ARIA, and keyboard behaviour works. Visual checks belong on the `/dev/components` page (see [ui.md](ui.md#dev-component-gallery)).
 
 ## What the tooling enforces today

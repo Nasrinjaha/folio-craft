@@ -1,4 +1,5 @@
 import { ArrowRight, MapPin } from 'lucide-react';
+import { Link } from 'react-router';
 
 import { Badge } from '@/components/core/badge';
 import { Icon } from '@/components/core/icon';
@@ -71,12 +72,12 @@ export function StoryCard({
         </p>
 
         <h3 className="text-[19px] leading-[1.3] font-bold text-ink-900">
-          <a
-            href={href}
+          <Link
+            to={href}
             className="outline-none after:absolute after:inset-0 after:rounded-xl focus-visible:after:shadow-focus focus-visible:after:outline-2 focus-visible:after:outline-offset-2 focus-visible:after:outline-primary-400 focus-visible:after:outline-solid"
           >
             {title}
-          </a>
+          </Link>
         </h3>
 
         <p className="line-clamp-2 text-sm text-ink-500">{excerpt}</p>

@@ -19,6 +19,7 @@ import { FeaturedCarousel } from '@/components/blog/featured-carousel';
 import type { FeaturedPost } from '@/components/blog/featured-carousel';
 import { StoryCard } from '@/components/blog/story-card';
 import { BentoCard } from '@/components/content/bento-card';
+import { ErrorState } from '@/components/content/error-state';
 import type { BentoTone } from '@/components/content/bento-card';
 import { SectionTitle } from '@/components/content/section-title';
 import { SkillTile } from '@/components/content/skill-tile';
@@ -32,6 +33,12 @@ import { Icon } from '@/components/core/icon';
 import { IconButton } from '@/components/core/icon-button';
 import type { IconButtonVariant } from '@/components/core/icon-button';
 import { Input } from '@/components/forms/input';
+import {
+  CardSkeleton,
+  CarouselSkeleton,
+  HeroSkeleton,
+  StoryGridSkeleton,
+} from '@/components/home/home-skeletons';
 import { NewsletterForm } from '@/components/forms/newsletter-form';
 
 const BUTTON_VARIANTS: ButtonVariant[] = ['primary', 'dark', 'soft', 'secondary', 'ghost'];
@@ -322,6 +329,26 @@ export default function ComponentsPage() {
             <NewsletterForm label="Inverse, fails" inverse source="ABOUT" onSubmit={fail} />
           </Dark>
         </div>
+      </Section>
+
+      <Section title="ErrorState (provisional)">
+        <ErrorState
+          size="page"
+          title="We couldn't load this page"
+          message="Something went wrong on our side, or the connection dropped. Please try again."
+          onRetry={() => {}}
+        />
+        <ErrorState title="Couldn't load the journal" onRetry={() => {}} />
+      </Section>
+
+      <Section title="Home skeletons (provisional)">
+        <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,440px),1fr))] gap-6">
+          <HeroSkeleton />
+          <CardSkeleton />
+          <CardSkeleton lines={5} />
+          <CarouselSkeleton />
+        </div>
+        <StoryGridSkeleton />
       </Section>
     </main>
   );

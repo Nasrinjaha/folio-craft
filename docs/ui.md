@@ -57,6 +57,14 @@ The feature components are built (`client/src/components/{core,content,blog,form
 
 Numeric size props are typed unions that map to theme classes, never inline styles: IconButton `size` is `32 | 40 | 48 | 56`, and BentoCard `padding` is `16 | 24 | 32 | 40`.
 
+### Stored icon names
+
+Skill, Service and ProfileFact store a Lucide icon name (`atom`, `layout`, `map-pin`). `src/lib/icon-registry.ts` maps an allowed list of 34 names to components (`iconFor(name)`), so only those icons are bundled; an unknown name shows the `sparkles` fallback. The admin icon picker must offer only `ICON_NAMES`.
+
+### Not-found page
+
+`pages/not-found-page.tsx` (**provisional**) answers every path without a page, including `/posts/:slug`, `/blog` and `/about` until they're built: a SectionTitle "Page not found" and a "Back to home" Button.
+
 ### Dev component gallery
 
 `/dev/components` (`src/pages/dev/components-page.tsx`) shows every component with each variant, size, tone and state, for visual checks against the original design (`reference/Portfolio Site (standalone).html`). `main.tsx` loads it with `React.lazy` only when `import.meta.env.DEV` is true, so production builds don't contain it. Add each new component or variant to it.
@@ -74,9 +82,9 @@ Numeric size props are typed unions that map to theme classes, never inline styl
 | Press              | `scale-[.98]` on buttons. |
 | Focus              | `focus-visible:shadow-focus` plus a 2px `primary-400` outline (see [Focus](#focus)). Inputs also switch to a `primary-400` border. |
 | Disabled           | `opacity-45 cursor-not-allowed`, no hover or press effects. |
-| Loading / skeleton | **TBD** |
-| Empty              | **TBD** for public pages (copy and visuals not designed). Admin empty states are in [admin.md](admin.md). |
-| Error              | Input field errors are defined below. API errors follow [errors-and-validation.md](errors-and-validation.md); their visual design is **TBD**. |
+| Loading / skeleton | **Provisional** (built for Home, not designed): `ui/skeleton` blocks in `bg-ink-100`, shaped like the section they replace (`components/home/home-skeletons.tsx`), pulsing (no motion under reduced motion), inside an `aria-busy` container with an sr-only "Loading…" label. |
+| Empty              | Public sections with no data are **hidden**, with no heading left behind (Home). Designed empty states are **TBD**. Admin empty states are in [admin.md](admin.md). |
+| Error              | Input field errors are defined below. Load failures use **ErrorState** (`components/content/error-state.tsx`, **provisional**): a white card with `role="alert"`, a short friendly heading, an optional line of help, and a secondary sm "Try again" Button (`rotate-cw`). `size="page"` when the whole page can't load, `section` otherwise. A failing section never blanks the rest of the page. Messages per [errors-and-validation.md](errors-and-validation.md). |
 
 ## Components
 
@@ -86,7 +94,10 @@ Class names below use the Tailwind theme in [Tokens](#tokens). Icons are Lucide 
 
 #### Button
 
-Props: `variant`, `size`, `iconLeft`, `iconRight`, `arrow`, `disabled`, `fullWidth`, `type`.
+Props: `variant`, `size`, `iconLeft`, `iconRight`, `arrow`, `disabled`, `fullWidth`, `type`, `href`, `surface`.
+
+- `href` renders a link styled as the button (it stays a link, not `role="button"`): a router `<Link>` for paths such as `/blog`, an `<a rel="noopener noreferrer">` for `http(s)` and `mailto` URLs. Pass only URLs from `lib/links.ts`.
+- `surface="dark"` switches the focus outline to `lavender-300` for buttons on dark backgrounds (see [Focus](#focus)).
 
 | Size         | Height      | Padding-x   | Font | Icon |
 | ------------ | ----------- | ----------- | ---- | ---- |
@@ -363,8 +374,8 @@ Props: `name`, `initials`, `role`, `links[] {href, label}`, `active`, `cta` (def
 
 | Page / section    | Composition |
 | ----------------- | ----------- |
-| Home hero         | `bg-hero` plus a soft radial lavender glow, `rounded-2xl`. A "Hi, I'm…" chip (initials circle in `primary-400`, white text) and the hero word "portfolio." in `text-hero` lowercase with a `primary-400` full stop. |
-| Home bento        | BentoCards: About, Skills (SkillTiles), Projects, Experience (TimelineItems), Services, and a contact tile (ink tone). |
+| Home hero         | `bg-hero` plus a soft radial lavender glow, `rounded-2xl`. A "Hi, I'm…" chip (initials circle in `primary-400`, white text) and the hero word "portfolio." in `text-hero` lowercase with a `primary-400` full stop. Built in `components/home/home-hero.tsx`: the chip and hero word together are the page's `h1` ("Hi, I'm {name} — portfolio.", provisional wording), then role, tagline, "Read the blog" (primary, arrow) and "About me" (secondary), and the social links as text pills (GitHub, LinkedIn, Email, @handle) with generic Lucide icons, since Lucide 1.x has no brand icons. |
+| Home bento        | BentoCards: About, Skills (SkillTiles), Projects, Experience (TimelineItems), Services, and a contact tile (ink tone). Built in `pages/home-page.tsx` + `components/home/`, in one auto-fit grid (min 440px, gap 24px) where the hero, featured carousel and journal span all columns. Skills is the sky tile; contact is the ink tile. **Provisional:** project rows (a 48px image, or a swatch of the stored hex `color`, then name and type, linked if `url` is safe) and the contact tile text. Data: `GET /api/v1/profile`, `GET /api/v1/posts?featured=true`, `GET /api/v1/posts?type=JOURNAL&limit=3`. |
 | Home "From my journal" | SectionTitle + the 3 latest StoryCards. |
 | Home featured     | FeaturedCarousel. |
 | Blog list hero    | `bg-dark` container, inverse SectionTitle, NewsletterForm (`inverse`, source `BLOG`). |
