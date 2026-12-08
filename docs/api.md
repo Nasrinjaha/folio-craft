@@ -72,9 +72,11 @@ List endpoints take `page` and `limit` query parameters and return `meta: { page
 
 | Setting        | Value |
 | -------------- | ----- |
-| Default `page` | TBD (1 is the natural choice) |
-| Default `limit`| TBD   |
-| Maximum `limit`| TBD   |
+| Default `page` | 1     |
+| Default `limit`| 12    |
+| Maximum `limit`| 50    |
+
+Both must be whole numbers of at least 1; anything else (including `limit` over 50) is `400 VALIDATION_ERROR`. A page past the end returns `data: []` with the real `total`. Schema: `listPostsQuerySchema` in `shared/src/validators/posts.ts`.
 
 ## Status codes
 
@@ -116,7 +118,7 @@ List endpoints take `page` and `limit` query parameters and return `meta: { page
 | `RATE_LIMITED`          | 429    | Too many requests from this IP.                              |
 | `INTERNAL_ERROR`        | 500    | Anything unexpected.                                         |
 
-Codes already implemented: `NOT_FOUND`, `PROFILE_NOT_FOUND`, `CONFLICT`, `RECORD_NOT_FOUND`, `VALIDATION_ERROR` (malformed JSON) and `INTERNAL_ERROR`. The other specific codes beyond those in the spec (everything except `POST_NOT_FOUND`) are proposals; adjust them as the code is written, and keep this table in sync.
+Codes already implemented: `NOT_FOUND`, `PROFILE_NOT_FOUND`, `POST_NOT_FOUND`, `CONFLICT`, `RECORD_NOT_FOUND`, `VALIDATION_ERROR` (with `details`, and for malformed JSON) and `INTERNAL_ERROR`. The other specific codes beyond those in the spec are proposals; adjust them as the code is written, and keep this table in sync.
 
 ## Structure
 
@@ -205,9 +207,10 @@ GET /api/v1/posts?type=BLOG&category=engineering&page=1&limit=12
       "title": "Shipping a portfolio",
       "excerpt": "What I learned building this site.",
       "postType": "BLOG",
-      "publishedAt": "2026-11-20T09:00:00.000Z",
+      "publishedAt": "2026-11-20",
       "readTimeMin": 6,
       "isFeatured": true,
+      "location": null,
       "category": { "id": 3, "name": "Engineering" },
       "cover": { "secureUrl": "https://res.cloudinary.com/...", "width": 2100, "height": 900, "altText": "Desk with a laptop" }
     }
@@ -215,6 +218,68 @@ GET /api/v1/posts?type=BLOG&category=engineering&page=1&limit=12
   "meta": { "page": 1, "limit": 12, "total": 37 }
 }
 ```
+
+Query parameters (all optional):
+
+| Param      | Values | Notes |
+| ---------- | ------ | ----- |
+| `type`     | `BLOG`, `JOURNAL` | |
+| `category` | A category **name**, matched case-insensitively (`engineering` finds "Engineering"; `Daily%20life` finds "Daily life") | Categories have no slug. An unknown name returns `data: []`, not 404. |
+| `featured` | `true`, `false` | Only these two strings; `featured=yes` is a 400. |
+| `page`, `limit` | See [Pagination](#pagination) | |
+
+- Ordered by `publishedAt` descending, then `id` descending (dates are calendar days and often tie).
+- `publishedAt` is a calendar date, `"YYYY-MM-DD"`: the column is a `DATE`, and a midnight-UTC timestamp would show the previous day west of UTC.
+- List items are `PostCard`s (`@my-portfolio/shared`): no `blocks`. Every post route builds its fields from the same "post card" select (`server/src/services/post-selects.ts`).
+
+### Example: one post
+
+```http
+GET /api/v1/posts/shipping-a-portfolio
+```
+
+The card fields above, plus `blocks` in `position` order (`PostDetail`). Only `IMAGE` blocks have `media`; their `content` is the optional caption.
+
+```json
+{
+  "success": true,
+  "data": {
+    "id": 12,
+    "slug": "shipping-a-portfolio",
+    "...": "card fields",
+    "blocks": [
+      { "id": 301, "blockType": "P", "content": "Intro paragraph.", "media": null },
+      { "id": 302, "blockType": "IMAGE", "content": "My desk", "media": { "secureUrl": "https://res.cloudinary.com/...", "width": 1200, "height": 800, "altText": "A desk" } }
+    ]
+  }
+}
+```
+
+A missing slug and a draft both return the same `404 POST_NOT_FOUND`. A slug that isn't lowercase letters, numbers and dashes is a `400 VALIDATION_ERROR`.
+
+### Example: related posts
+
+`GET /api/v1/posts/shipping-a-portfolio/related` returns up to 3 `PostCard`s: other published posts of the same `postType`, newest first, never the post itself. `404 POST_NOT_FOUND` if the slug is missing or a draft.
+
+### Example: categories
+
+```http
+GET /api/v1/categories?section=BLOG
+```
+
+```json
+{
+  "success": true,
+  "data": [
+    { "id": 2, "name": "Design", "section": "BLOG", "postCount": 4 },
+    { "id": 1, "name": "Engineering", "section": "BLOG", "postCount": 12 }
+  ]
+}
+```
+
+- `postCount` counts published posts only.
+- Ordered by `section`, then `name`. Categories with no published posts are included (`postCount: 0`); the client decides whether to show them.
+- `section` is optional (`BLOG` or `JOURNAL`); anything else is a 400.
 
 ### Example: sign up
 

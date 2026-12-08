@@ -28,7 +28,11 @@ router.patch(
 `validate` parses each part with `schema.safeParse`:
 
 - **Success:** it replaces `req.body`, `req.params` and `req.query` with the parsed values (coerced, defaulted, unknown keys stripped) and calls `next()`.
-- **Failure:** it passes a validation error to the error handler, and the controller never runs.
+- **Failure:** it collects the issues from every part (so all bad fields are reported at once) and passes a `ValidationError` (`server/src/lib/app-error.ts`) to the error handler. The controller never runs.
+
+Express 5 makes `req.query` a read-only getter, so `validate` can't assign it. It replaces `params` and `query` with `Object.defineProperty` on the request and assigns `req.body` normally. Controllers read the parsed values and cast them to the schema's `z.infer` type (`req.query as ListPostsQuery`); the cast is safe because `validate` ran first.
+
+Query strings arrive as text, so query schemas coerce: `z.coerce.number()` for numbers, and `z.stringbool({ truthy: ['true'], falsy: ['false'] })` for booleans. Never use `z.coerce.boolean()`: it turns `"false"` into `true`.
 
 Controllers only ever see parsed, typed input. They don't re-validate or read unparsed fields.
 

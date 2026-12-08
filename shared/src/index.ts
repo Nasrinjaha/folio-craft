@@ -1,3 +1,6 @@
 // Shared types and Zod schemas used by both server and client.
 export type * from './api.js';
+export type * from './posts.js';
 export type * from './profile.js';
+export * from './validators/categories.js';
+export * from './validators/posts.js';
