@@ -34,7 +34,7 @@ The server validates its environment with Zod at startup and refuses to start if
 
 ## Passwords
 
-Hashed with bcrypt at cost 12; the plain password is never stored or logged. Login is locked for 15 minutes after 5 failures. See [auth.md](auth.md#passwords).
+Hashed with Argon2id; the plain password is never stored or logged. Login is locked for 15 minutes after 5 failures. See [auth.md](auth.md#passwords).
 
 ## CORS
 

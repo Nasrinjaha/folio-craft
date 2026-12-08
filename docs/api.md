@@ -234,7 +234,7 @@ Every route needs a valid access token and the `ADMIN` role, checked by the `req
 | Method   | Path                       | Notes                                                             |
 | -------- | -------------------------- | ----------------------------------------------------------------- |
 | `GET`    | `/admin/posts`             | Includes drafts. Filters: `status`, `type`, `category`; paginated. |
-| `POST`   | `/admin/posts`             | Create a post.                                                    |
+| `POST`   | `/admin/posts`             | Create a post with its blocks (at least one) in one transaction. The owner comes from the session. |
 | `GET`    | `/admin/posts/:id`         | One post with its blocks.                                         |
 | `PATCH`  | `/admin/posts/:id`         | Update fields, including `status` (`DRAFT` / `PUBLISHED`). Publishing sets `published_at`. |
 | `DELETE` | `/admin/posts/:id`         | Delete the post and its blocks.                                   |
@@ -249,10 +249,12 @@ X-CSRF-Token: ...
   "blocks": [
     { "blockType": "P", "content": "Intro paragraph." },
     { "blockType": "H2", "content": "Why I built it" },
-    { "blockType": "IMAGE", "mediaId": 41 }
+    { "blockType": "IMAGE", "mediaId": 41, "content": "My desk in Kyoto" }
   ]
 }
 ```
+
+`blocks` must have at least one item (`400 VALIDATION_ERROR` otherwise). `IMAGE` blocks need `mediaId`, and `content` is their optional caption; every other block needs `content` and no `mediaId`.
 
 ```json
 {
@@ -260,7 +262,7 @@ X-CSRF-Token: ...
   "data": [
     { "id": 301, "position": 0, "blockType": "P", "content": "Intro paragraph." },
     { "id": 302, "position": 1, "blockType": "H2", "content": "Why I built it" },
-    { "id": 303, "position": 2, "blockType": "IMAGE", "media": { "id": 41, "secureUrl": "https://res.cloudinary.com/...", "altText": "..." } }
+    { "id": 303, "position": 2, "blockType": "IMAGE", "content": "My desk in Kyoto", "media": { "id": 41, "secureUrl": "https://res.cloudinary.com/...", "altText": "..." } }
   ]
 }
 ```
@@ -314,7 +316,9 @@ Lists: `social-links`, `facts`, `story-paragraphs`, `skills`, `projects`, `exper
 | `POST`   | `/admin/<list>`         | Create an item.           |
 | `PATCH`  | `/admin/<list>/:id`     | Update an item.           |
 | `DELETE` | `/admin/<list>/:id`     | Delete an item.           |
-| `PUT`    | `/admin/<list>/order`   | Save a new display order. |
+| `PUT`    | `/admin/<list>/order`   | Save a new display order. Not for `experiences`. |
+
+The order is saved to `sortOrder` (social links, facts, skills, projects, services) or `position` (story paragraphs), taken from the array order. Experiences have no order endpoint: they are always listed current first, then by `startYear` descending. Creating a skill whose name is already used returns `409 CONFLICT`.
 
 ```http
 PUT /api/v1/admin/skills/order
@@ -325,7 +329,7 @@ X-CSRF-Token: ...
 ```
 
 ```json
-{ "success": true, "data": [ { "id": 7, "position": 0 }, { "id": 3, "position": 1 }, { "id": 5, "position": 2 }, { "id": 1, "position": 3 } ] }
+{ "success": true, "data": [ { "id": 7, "sortOrder": 0 }, { "id": 3, "sortOrder": 1 }, { "id": 5, "sortOrder": 2 }, { "id": 1, "sortOrder": 3 } ] }
 ```
 
 ### Media

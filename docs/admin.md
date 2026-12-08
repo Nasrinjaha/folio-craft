@@ -68,7 +68,7 @@ All pages sit inside the admin shell (side navigation and top bar). Every page s
 | **Route** | `<admin>/posts/new`, `<admin>/posts/:id` |
 | **API** | `GET /admin/posts/:id`, `POST /admin/posts`, `PATCH /admin/posts/:id`, `PUT /admin/posts/:id/blocks`, `DELETE /admin/posts/:id`, `GET /admin/categories`, `GET /admin/media` (picker), media upload endpoints |
 | **Fields** | Type (blog / journal), title, slug, excerpt, category, read time, cover image, location (journal only), featured flag (blog only), status. |
-| **Body** | Blocks (paragraph, heading, code, quote, image) that can be added, reordered by drag and drop and removed. Image blocks pick from the media library or upload a new image. |
+| **Body** | Blocks (paragraph, heading, code, quote, image) that can be added, reordered by drag and drop and removed. Image blocks pick from the media library or upload a new image, and can have a caption. A post always keeps at least one block: the last one can't be removed. |
 | **Actions** | Save as draft, Publish / Unpublish (publishing sets the published date), Preview, Delete. |
 | **Preview** | Renders the post with the same components as the public post page, so it looks exactly as it will when published. Works for drafts. |
 | **Empty state** | New post: empty form with one empty paragraph block. |
@@ -92,10 +92,10 @@ Saving a post with new fields and blocks writes both in one transaction (see [da
 | | |
 | --- | --- |
 | **Route** | `<admin>/profile` |
-| **API** | `GET` / `PATCH /admin/profile`; for each list (`social-links`, `facts`, `story-paragraphs`, `skills`, `projects`, `experiences`, `services`): `GET`, `POST`, `PATCH /:id`, `DELETE /:id`, `PUT /order`; `GET /admin/media` for the photo and project images |
-| **Shows** | Profile fields (name, role, tagline, intro, quote, email, latest trip, photo, résumé link), then one section per list. Each list item can be added, edited, deleted and reordered by drag and drop. Projects have an image. |
+| **API** | `GET` / `PATCH /admin/profile`; for each list (`social-links`, `facts`, `story-paragraphs`, `skills`, `projects`, `experiences`, `services`): `GET`, `POST`, `PATCH /:id`, `DELETE /:id`, and `PUT /order` (all but `experiences`); `GET /admin/media` for the photo and project images |
+| **Shows** | Profile fields (name, role, tagline, intro, quote, email, latest trip, photo, résumé link), then one section per list. Each list item can be added, edited and deleted, and reordered by drag and drop, except experience, which is sorted automatically (current first, then newest start year). Skills and services pick an icon and a tone (Blue, Sky, Steel); projects have a type, colour, link and image; social links pick a platform (LinkedIn, GitHub, Mail, @). |
 | **Empty state** | A list with no items: a short prompt and an add button. |
-| **Error states** | Validation: inline errors. Reorder fails: the list snaps back to its saved order and an error toast is shown. |
+| **Error states** | Validation: inline errors. Duplicate skill name (`409`): inline error on the name. Reorder fails: the list snaps back to its saved order and an error toast is shown. |
 
 ### Media library
 
@@ -125,7 +125,7 @@ Saving a post with new fields and blocks writes both in one transaction (see [da
 | **Route** | `<admin>/account`; logout is also in the top bar |
 | **API** | `PUT /admin/auth/password`, `POST /admin/auth/logout` |
 | **Shows** | Change password (current password, new password, confirm). Changing it logs out every other device. Log out. |
-| **Error states** | Wrong current password: inline error. New password under 12 characters or over 72 bytes: inline error. |
+| **Error states** | Wrong current password: inline error. New password under 12 or over 128 characters: inline error. |
 
 ## UI patterns
 

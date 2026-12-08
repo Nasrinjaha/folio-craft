@@ -14,9 +14,10 @@ The owner's account is created once, by the seed script or a CLI command that re
 
 ## Passwords
 
-- Hashed with bcrypt at cost 12 and stored in `site_owner.password_hash`. The plain password is never stored or logged.
-- Compared with `bcrypt.compare`, which runs in constant time.
-- At least 12 characters. bcrypt only uses the first 72 bytes, so the password-change form rejects anything longer than 72 bytes.
+- Hashed with **Argon2id** and stored in `site_owner.password_hash` as the standard encoded string (`$argon2id$v=19$m=...,t=...,p=...$salt$hash`), so the parameters travel with the hash. The plain password is never stored or logged.
+- Parameters: at least the OWASP minimum (memory 19 MiB, 2 iterations, parallelism 1). They can be raised later; on a successful login, a hash made with older parameters is re-hashed and saved.
+- Verified with the library's verify function (e.g. `argon2.verify`), which compares in constant time.
+- At least 12 characters, at most 128, so a huge input can't be used to make hashing slow. Argon2id has no 72-byte limit like bcrypt.
 
 ## Tokens
 
@@ -55,7 +56,7 @@ The password page on the secret route submits to `POST /api/v1/admin/auth/login`
 
 1. Validate `{ password }` with Zod.
 2. If `site_owner.locked_until` is in the future, refuse.
-3. Verify the password with bcrypt.
+3. Verify the password against the Argon2id hash.
    - On failure, increase `failed_login_count`. At 5 failures, set `locked_until` 15 minutes ahead.
    - Every failure gets the same generic "Invalid password" response.
    - The route is also rate-limited per IP.
@@ -117,7 +118,7 @@ Browser                                   Server                               P
    │                                         │                                     │
    │ 1. POST /api/v1/admin/auth/login        │                                     │
    │    { password }                         │                                     │
-   │────────────────────────────────────────▶│ check locked_until, bcrypt.compare  │
+   │────────────────────────────────────────▶│ check locked_until, argon2.verify   │
    │                                         │────────────────────────────────────▶│
    │                                         │ insert admin_session (token_hash)   │
    │                                         │────────────────────────────────────▶│

@@ -15,42 +15,223 @@ Prisma models are PascalCase (`PostBlock`). Tables and columns are snake_case (`
 
 ## Data model
 
-Every table has an integer identity primary key `id` and `createdAt` / `updatedAt` timestamps.
+There are 14 tables. Every table has an integer identity primary key `id` and `createdAt` / `updatedAt` timestamps. (The ER diagram below writes each primary key as `id`; the source diagram called them `owner_id`, `post_id` and so on, which is the same column. Foreign keys keep the `<table>_id` names.)
 
+Every relationship is one-to-many. `SiteOwner` is the root: the profile lists, posts, subscribers and sessions all belong to it through `ownerId`.
+
+```mermaid
+erDiagram
+    SITE_OWNER ||--o{ SOCIAL_LINK      : "has"
+    SITE_OWNER ||--o{ PROFILE_FACT     : "has"
+    SITE_OWNER ||--o{ STORY_PARAGRAPH  : "tells"
+    SITE_OWNER ||--o{ SKILL            : "has"
+    SITE_OWNER ||--o{ PROJECT          : "built"
+    SITE_OWNER ||--o{ EXPERIENCE       : "worked"
+    SITE_OWNER ||--o{ SERVICE          : "offers"
+    SITE_OWNER ||--o{ POST             : "writes"
+    SITE_OWNER ||--o{ SUBSCRIBER       : "collects"
+    SITE_OWNER ||--o{ ADMIN_SESSION    : "logs in with"
+    CATEGORY   ||--o{ POST             : "classifies"
+    POST       ||--|{ POST_BLOCK       : "is made of"
+    MEDIA      |o--o{ SITE_OWNER       : "is photo of"
+    MEDIA      |o--o{ POST             : "is cover of"
+    MEDIA      |o--o{ PROJECT          : "is image of"
+    MEDIA      |o--o{ POST_BLOCK       : "is shown in"
+
+    SITE_OWNER {
+        int         id PK
+        varchar     name
+        varchar     initials
+        varchar     role
+        varchar     tagline
+        text        intro
+        varchar     quote
+        citext      email UK
+        int         photo_media_id FK "nullable"
+        varchar     resume_url
+        varchar     latest_trip
+        varchar     password_hash "argon2id"
+        int         failed_login_count
+        timestamptz locked_until "nullable"
+    }
+    ADMIN_SESSION {
+        int         id PK
+        int         owner_id FK
+        varchar     token_hash UK "SHA-256 of refresh token"
+        timestamptz expires_at
+        timestamptz last_used_at
+        varchar     ip_address
+        varchar     user_agent
+    }
+    MEDIA {
+        int         id PK
+        varchar     cloudinary_public_id UK
+        varchar     secure_url
+        int         width
+        int         height
+        varchar     format "jpg | png | webp | avif"
+        int         bytes
+        varchar     alt_text
+    }
+    SOCIAL_LINK {
+        int     id PK
+        int     owner_id FK
+        varchar platform "linkedin | github | mail | at-sign"
+        varchar handle_or_url
+        int     sort_order
+    }
+    PROFILE_FACT {
+        int     id PK
+        int     owner_id FK
+        varchar icon
+        varchar label "Based in, Currently, Next trip"
+        varchar value
+        int     sort_order
+    }
+    STORY_PARAGRAPH {
+        int     id PK
+        int     owner_id FK
+        int     position
+        text    content
+    }
+    SKILL {
+        int     id PK
+        int     owner_id FK
+        varchar name UK
+        varchar icon
+        enum    tone "BLUE | SKY | STEEL"
+        int     sort_order
+    }
+    PROJECT {
+        int     id PK
+        int     owner_id FK
+        int     image_media_id FK "nullable"
+        varchar name
+        varchar project_type "E-commerce, Blog CMS"
+        varchar color
+        varchar url
+        int     sort_order
+    }
+    EXPERIENCE {
+        int     id PK
+        int     owner_id FK
+        varchar role
+        varchar organization
+        int     start_year
+        int     end_year "NULL = present"
+        text    description
+        boolean is_current
+    }
+    SERVICE {
+        int     id PK
+        int     owner_id FK
+        varchar label
+        varchar icon
+        enum    tone "BLUE | SKY | STEEL"
+        int     sort_order
+    }
+    CATEGORY {
+        int     id PK
+        varchar name
+        enum    section "BLOG | JOURNAL"
+    }
+    POST {
+        int     id PK
+        int     owner_id FK
+        int     category_id FK
+        int     cover_media_id FK "nullable"
+        varchar slug UK
+        enum    post_type "BLOG | JOURNAL"
+        enum    status "DRAFT | PUBLISHED"
+        varchar title
+        varchar excerpt
+        date    published_at "NULL while DRAFT"
+        int     read_time_min
+        boolean is_featured
+        varchar location "journal only, nullable"
+    }
+    POST_BLOCK {
+        int     id PK
+        int     post_id FK
+        int     media_id FK "only for IMAGE blocks"
+        int     position
+        enum    block_type "P | H2 | PRE | QUOTE | IMAGE"
+        text    content "text, or caption for IMAGE"
+    }
+    SUBSCRIBER {
+        int         id PK
+        int         owner_id FK
+        citext      email UK
+        enum        source "BLOG | POST | ABOUT"
+        timestamptz subscribed_at
+        boolean     is_active
+    }
 ```
-SiteOwner ─┬─< SocialLink, ProfileFact, StoryParagraph, Skill, Project, Experience, Service
-           └─< AdminSession
 
-Category ─< Post ─< PostBlock
+Groups at a glance:
 
-Media ◁── SiteOwner.photoMediaId, Post.coverMediaId, Project.imageMediaId, PostBlock.mediaId
+| Group    | Tables                                                                                          |
+| -------- | ----------------------------------------------------------------------------------------------- |
+| Core     | `SiteOwner` (the owner), `Post` (their writing)                                                 |
+| Profile  | `SocialLink`, `ProfileFact`, `StoryParagraph`, `Skill`, `Project`, `Experience`, `Service`      |
+| Writing  | `Post`, `Category`, `PostBlock`                                                                 |
+| Readers  | `Subscriber`                                                                                    |
+| Admin    | `AdminSession`, `Media`                                                                         |
 
-Subscriber   (stands alone)
-```
+### Where each page's data comes from
+
+| Page        | Section                                   | Tables                                     |
+| ----------- | ----------------------------------------- | ------------------------------------------ |
+| Home        | Hero (name, role, intro, socials)         | `SiteOwner`, `SocialLink`                  |
+| Home        | About card                                | `SiteOwner`                                |
+| Home        | Skills, Projects, Experience, Services    | `Skill`, `Project`, `Experience`, `Service` |
+| Home        | Featured carousel                         | `Post` (published, `isFeatured`)           |
+| Home        | "From the journal": latest 3              | `Post` (`JOURNAL`)                         |
+| Blog        | Post list, category filter, newsletter    | `Post` (`BLOG`), `Category`, `Subscriber`  |
+| About       | Intro and quote                           | `SiteOwner`                                |
+| About       | Fact pills, My story                      | `ProfileFact`, `StoryParagraph`            |
+| About       | Journal with type filter and counts       | `Post` (`JOURNAL`), `Category`             |
+| Post        | Header (title, date, read time, location) | `Post`                                     |
+| Post        | Body                                      | `PostBlock`, `Media`                       |
+| Post        | Keep reading, Subscribe                   | `Post` (computed), `Subscriber`            |
+| Admin       | All management pages                      | See [admin.md](admin.md)                   |
+
+### Not stored
+
+These are shown on the site but derived from other data, so they get no table:
+
+- **"Keep reading":** 3 other published posts of the same type, queried on demand.
+- **Counts next to filter pills:** counted per category.
+- **"All" / "All Posts" filter:** means "no filter"; it is not a category row.
+- **Navigation links** (Home, Blog, About): fixed, kept in code.
 
 ### Owner and profile
 
-The site belongs to one owner.
+The site belongs to one owner: `site_owner` holds exactly one row.
 
 | Model              | Fields                                                                                                                             |
 | ------------------ | ---------------------------------------------------------------------------------------------------------------------------------- |
-| **SiteOwner**      | name, initials, role, tagline, intro, quote, email, latest trip, résumé URL, `photoMediaId`. Login fields: `passwordHash`, `failedLoginCount`, `lockedUntil`. |
-| **SocialLink**     | A link to one of the owner's social profiles.                                                                                      |
-| **ProfileFact**    | A label/value pair.                                                                                                                |
-| **StoryParagraph** | One paragraph of the owner's story, ordered by `position`.                                                                         |
-| **Skill**          | One skill.                                                                                                                         |
-| **Project**        | One project, with `imageMediaId`.                                                                                                  |
-| **Experience**     | Start year, nullable end year, `isCurrent`.                                                                                        |
-| **Service**        | One service offered.                                                                                                               |
+| **SiteOwner**      | `name`, `initials`, `role`, `tagline`, `intro`, `quote`, `email`, `latestTrip`, `resumeUrl`, `photoMediaId` (nullable). Login fields: `passwordHash`, `failedLoginCount`, `lockedUntil` (nullable). |
+| **SocialLink**     | `platform` (`linkedin`, `github`, `mail` or `at-sign`; also picks the icon), `handleOrUrl`, `sortOrder`.                           |
+| **ProfileFact**    | `icon`, `label` (e.g. "Based in", "Currently", "Next trip"), `value`, `sortOrder`.                                                 |
+| **StoryParagraph** | `position`, `content`. One paragraph of "how I got here".                                                                          |
+| **Skill**          | `name` (unique), `icon`, `tone`, `sortOrder`.                                                                                      |
+| **Project**        | `name`, `projectType` (e.g. "E-commerce", "Blog CMS"), `color`, `url`, `imageMediaId` (nullable), `sortOrder`.                     |
+| **Experience**     | `role`, `organization`, `startYear`, `endYear` (null = present), `description`, `isCurrent`.                                       |
+| **Service**        | `label`, `icon`, `tone`, `sortOrder`.                                                                                              |
 
-`passwordHash` is a bcrypt hash (cost 12). The plain password is never stored. All the profile lists belong to the owner through `ownerId`.
+- `tone` is a shared enum `Tone` (`BLUE`, `SKY` or `STEEL`) that picks the colour for skill and service chips.
+- **Ordering:** lists the owner reorders by drag and drop use `sortOrder` (socials, facts, skills, projects, services). Story paragraphs use `position`. Experience has no order column: it is shown current first, then by `startYear` descending.
+- `passwordHash` is an Argon2id hash (see [auth.md](auth.md#passwords)). The plain password is never stored.
+- All profile lists belong to the owner through `ownerId`.
 
 ### Posts
 
-Blog posts and journal entries share one **Post** table.
+Blog posts and journal entries share one **Post** table, because both have the same shape (title, excerpt, date, read time). Each post belongs to the owner through `ownerId`.
 
 | Field          | Notes                                                       |
 | -------------- | ----------------------------------------------------------- |
+| `ownerId`      | The owner who wrote it. Used for admin scoping.             |
 | `postType`     | Enum `BLOG` or `JOURNAL`. Tells the two sections apart.     |
 | `status`       | Enum `DRAFT` or `PUBLISHED`. Controls visibility.           |
 | `slug`         | Unique.                                                     |
@@ -65,11 +246,23 @@ Blog posts and journal entries share one **Post** table.
 
 **Category** serves both sections, with a `section` enum (`BLOG` or `JOURNAL`). Each post belongs to exactly one category, and its type must match the category's section.
 
-A post's body is stored as ordered **PostBlock** rows: `postId`, `position`, a `blockType` enum (`P`, `H2`, `PRE`, `QUOTE` or `IMAGE`) and the block content. An `IMAGE` block points to a Media row through `mediaId`.
+A post's body is stored as ordered **PostBlock** rows: `postId`, `position`, a `blockType` enum and `content`.
+
+| `blockType` | What it is        | `content`              | `mediaId` |
+| ----------- | ----------------- | ---------------------- | --------- |
+| `P`         | Paragraph         | Required               | Null      |
+| `H2`        | Subheading        | Required               | Null      |
+| `PRE`       | Code              | Required               | Null      |
+| `QUOTE`     | Pull quote        | Required               | Null      |
+| `IMAGE`     | Image in the body | Optional caption       | Required  |
+
+Every post has **at least one block** (the diagram's `POST ||--|{ POST_BLOCK`). Postgres can't check this across rows easily, so it is enforced by the shared Zod schema (`blocks` has at least one item) and by the service, which always writes a post and its blocks together (see [Transactions](#transactions)). The admin editor starts a new post with one empty paragraph block.
 
 ### Subscribers
 
-**Subscriber** stores newsletter sign-ups: `email`, a `source` enum (`BLOG`, `POST` or `ABOUT`), `subscribedAt` and `isActive`. Unsubscribing sets `isActive` to false; the row is never deleted.
+**Subscriber** stores newsletter sign-ups: `ownerId`, `email`, a `source` enum (`BLOG`, `POST` or `ABOUT`: the page the form was on), `subscribedAt` and `isActive`. Unsubscribing sets `isActive` to false; the row is never deleted.
+
+The public sign-up never sends an owner: the server fills `ownerId` with the single owner's id.
 
 ### Admin sessions
 
@@ -95,6 +288,7 @@ Other tables reference a Media row instead of storing raw URLs:
 | SiteOwner → AdminSession                                            | `CASCADE`  | Deleting the owner deletes their sessions.                                 |
 | Media → SiteOwner.photoMediaId, Post.coverMediaId, Project.imageMediaId | `SET NULL` | Deleting the image clears the reference.                               |
 | Media → PostBlock.mediaId                                           | `RESTRICT` | An image still used in a post body can't be deleted until that block is removed. |
+| SiteOwner → profile lists, Post, Subscriber                         | `RESTRICT` | The owner row is never deleted in practice; this stops it happening by accident. |
 
 ## Constraints
 
@@ -103,21 +297,24 @@ Prisma can't express these, so they are written by hand in the migration SQL.
 **CHECK constraints**
 
 - `read_time_min > 0`
-- block and story paragraph `position >= 0`
+- block and story paragraph `position >= 0`; every `sort_order >= 0`
 - `start_year <= end_year`, and `(end_year IS NULL) = is_current`
 - `location` only on `JOURNAL` posts; `is_featured` only on `BLOG` posts
 - `published_at IS NOT NULL` when `status = 'PUBLISHED'`
 - `media_id IS NOT NULL` exactly when `block_type = 'IMAGE'`
+- `content IS NOT NULL` when `block_type <> 'IMAGE'` (an image's caption is optional)
 - media `width`, `height` and `bytes > 0`
+- media `format IN ('jpg', 'png', 'webp', 'avif')`
 - `failed_login_count >= 0`
 - session `expires_at > created_at`
 
 **Keys**
 
-- A composite foreign key `post (category_id, post_type) → category (id, section)`, so a post's type always matches its category's section. This needs a unique constraint on `category (id, section)`.
+- A composite foreign key `post (category_id, post_type) → category (id, section)`, so a post's type always matches its category's section. This needs a unique constraint on `category (id, section)` and one shared `Section` enum for both columns. Prisma can express this one (a relation on two fields, with `onUpdate: Restrict`), so it lives in `schema.prisma`, not the hand-written SQL; see [database-setup.md](database-setup.md).
 - Unique `(post_id, position)` on `post_block`.
 - Unique `(owner_id, position)` on `story_paragraph`.
 - Unique `(name, section)` on `category`.
+- Unique `name` on `skill`.
 
 **Case-insensitive emails:** `site_owner.email` and `subscriber.email` use the `citext` type, so uniqueness ignores case.
 
@@ -151,7 +348,7 @@ The secret path only hides the admin area. The password, JWT and session are wha
 
 The full flow is in [auth.md](auth.md). What it means for the database:
 
-- **Login** checks `lockedUntil`, verifies the password against `passwordHash` with bcrypt, and on failure increments `failedLoginCount` (at 5, `lockedUntil` is set 15 minutes ahead). A success resets `failedLoginCount` and inserts an AdminSession row.
+- **Login** checks `lockedUntil`, verifies the password against `passwordHash` with Argon2id, and on failure increments `failedLoginCount` (at 5, `lockedUntil` is set 15 minutes ahead). A success resets `failedLoginCount` and inserts an AdminSession row.
 - **Access token:** a 15-minute JWT whose `sid` claim is the AdminSession id. It is not stored.
 - **Refresh token:** a random 32-byte value valid for 7 days. Only its SHA-256 hash is stored, in `tokenHash`, with `expiresAt`. Each refresh rotates it: a new hash replaces the old one and `expiresAt` moves forward.
 - **Middleware** (`requireAdmin`) verifies the JWT, then loads the AdminSession by `sid`. A deleted or expired session gets a `401`, and the database is never queried for the requested record. On success it updates `lastUsedAt`.
@@ -191,7 +388,7 @@ Deleting a Media row also deletes the asset from Cloudinary, after the database 
 
 ## Transactions
 
-Saving a post runs in a single transaction: the post row and its full set of blocks are written together. Old blocks are replaced, not left behind.
+Saving a post runs in a single transaction: the post row and its full set of blocks (at least one) are written together. Old blocks are replaced, not left behind. Creating a post works the same way, so a post never exists without a block.
 
 ## Optional: Row-Level Security
 

@@ -1,4 +1,5 @@
 // Prisma schema: https://pris.ly/d/prisma-schema
+// Data model and rules: docs/database.md
 
 generator client {
   provider = "prisma-client"
@@ -7,4 +8,311 @@ generator client {
 
 datasource db {
   provider = "postgresql"
+}
+
+// ─── Enums ──────────────────────────────────────────────
+
+/// Used by both Post.postType and Category.section, so the composite
+/// foreign key post(category_id, post_type) → category(id, section) type-checks.
+enum Section {
+  BLOG
+  JOURNAL
+}
+
+enum PostStatus {
+  DRAFT
+  PUBLISHED
+}
+
+enum BlockType {
+  P
+  H2
+  PRE
+  QUOTE
+  IMAGE
+}
+
+enum Tone {
+  BLUE
+  SKY
+  STEEL
+}
+
+enum SubscriberSource {
+  BLOG
+  POST
+  ABOUT
+}
+
+// ─── Owner and auth ─────────────────────────────────────
+
+model SiteOwner {
+  id               Int       @id @default(autoincrement())
+  name             String
+  initials         String
+  role             String
+  tagline          String
+  intro            String
+  quote            String?
+  email            String    @unique @db.Citext
+  photoMediaId     Int?      @map("photo_media_id")
+  resumeUrl        String?   @map("resume_url")
+  latestTrip       String?   @map("latest_trip")
+  passwordHash     String    @map("password_hash")
+  failedLoginCount Int       @default(0) @map("failed_login_count")
+  lockedUntil      DateTime? @map("locked_until") @db.Timestamptz(6)
+  createdAt        DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt        DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  photo           Media?           @relation(fields: [photoMediaId], references: [id], onDelete: SetNull)
+  sessions        AdminSession[]
+  socialLinks     SocialLink[]
+  profileFacts    ProfileFact[]
+  storyParagraphs StoryParagraph[]
+  skills          Skill[]
+  projects        Project[]
+  experiences     Experience[]
+  services        Service[]
+  posts           Post[]
+  subscribers     Subscriber[]
+
+  @@index([photoMediaId])
+  @@map("site_owner")
+}
+
+model AdminSession {
+  id         Int      @id @default(autoincrement())
+  ownerId    Int      @map("owner_id")
+  tokenHash  String   @unique @map("token_hash")
+  expiresAt  DateTime @map("expires_at") @db.Timestamptz(6)
+  lastUsedAt DateTime @default(now()) @map("last_used_at") @db.Timestamptz(6)
+  ipAddress  String?  @map("ip_address")
+  userAgent  String?  @map("user_agent")
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt  DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  owner SiteOwner @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+
+  @@index([ownerId])
+  @@index([expiresAt])
+  @@map("admin_session")
+}
+
+model Media {
+  id                 Int      @id @default(autoincrement())
+  cloudinaryPublicId String   @unique @map("cloudinary_public_id")
+  secureUrl          String   @map("secure_url")
+  width              Int
+  height             Int
+  format             String
+  bytes              Int
+  altText            String   @map("alt_text")
+  createdAt          DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt          DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  ownerPhotos   SiteOwner[]
+  postCovers    Post[]
+  projectImages Project[]
+  postBlocks    PostBlock[]
+
+  @@map("media")
+}
+
+// ─── Profile lists ──────────────────────────────────────
+
+model SocialLink {
+  id          Int      @id @default(autoincrement())
+  ownerId     Int      @map("owner_id")
+  platform    String
+  handleOrUrl String   @map("handle_or_url")
+  sortOrder   Int      @default(0) @map("sort_order")
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  owner SiteOwner @relation(fields: [ownerId], references: [id], onDelete: Restrict)
+
+  @@index([ownerId])
+  @@map("social_link")
+}
+
+model ProfileFact {
+  id        Int      @id @default(autoincrement())
+  ownerId   Int      @map("owner_id")
+  icon      String
+  label     String
+  value     String
+  sortOrder Int      @default(0) @map("sort_order")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  owner SiteOwner @relation(fields: [ownerId], references: [id], onDelete: Restrict)
+
+  @@index([ownerId])
+  @@map("profile_fact")
+}
+
+model StoryParagraph {
+  id        Int      @id @default(autoincrement())
+  ownerId   Int      @map("owner_id")
+  position  Int
+  content   String
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  owner SiteOwner @relation(fields: [ownerId], references: [id], onDelete: Restrict)
+
+  @@unique([ownerId, position])
+  @@map("story_paragraph")
+}
+
+model Skill {
+  id        Int      @id @default(autoincrement())
+  ownerId   Int      @map("owner_id")
+  name      String   @unique
+  icon      String
+  tone      Tone
+  sortOrder Int      @default(0) @map("sort_order")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  owner SiteOwner @relation(fields: [ownerId], references: [id], onDelete: Restrict)
+
+  @@index([ownerId])
+  @@map("skill")
+}
+
+model Project {
+  id           Int      @id @default(autoincrement())
+  ownerId      Int      @map("owner_id")
+  imageMediaId Int?     @map("image_media_id")
+  name         String
+  projectType  String   @map("project_type")
+  color        String
+  url          String?
+  sortOrder    Int      @default(0) @map("sort_order")
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt    DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  owner SiteOwner @relation(fields: [ownerId], references: [id], onDelete: Restrict)
+  image Media?    @relation(fields: [imageMediaId], references: [id], onDelete: SetNull)
+
+  @@index([ownerId])
+  @@index([imageMediaId])
+  @@map("project")
+}
+
+model Experience {
+  id           Int      @id @default(autoincrement())
+  ownerId      Int      @map("owner_id")
+  role         String
+  organization String
+  startYear    Int      @map("start_year")
+  endYear      Int?     @map("end_year")
+  description  String?
+  isCurrent    Boolean  @map("is_current")
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt    DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  owner SiteOwner @relation(fields: [ownerId], references: [id], onDelete: Restrict)
+
+  @@index([ownerId])
+  @@map("experience")
+}
+
+model Service {
+  id        Int      @id @default(autoincrement())
+  ownerId   Int      @map("owner_id")
+  label     String
+  icon      String
+  tone      Tone
+  sortOrder Int      @default(0) @map("sort_order")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  owner SiteOwner @relation(fields: [ownerId], references: [id], onDelete: Restrict)
+
+  @@index([ownerId])
+  @@map("service")
+}
+
+// ─── Writing ────────────────────────────────────────────
+
+model Category {
+  id        Int      @id @default(autoincrement())
+  name      String
+  section   Section
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  posts Post[]
+
+  @@unique([id, section]) // target of the composite FK from post
+  @@unique([name, section])
+  @@map("category")
+}
+
+model Post {
+  id           Int        @id @default(autoincrement())
+  ownerId      Int        @map("owner_id")
+  categoryId   Int        @map("category_id")
+  coverMediaId Int?       @map("cover_media_id")
+  slug         String     @unique
+  postType     Section    @map("post_type")
+  status       PostStatus @default(DRAFT)
+  title        String
+  excerpt      String
+  publishedAt  DateTime?  @map("published_at") @db.Date
+  readTimeMin  Int        @map("read_time_min")
+  isFeatured   Boolean    @default(false) @map("is_featured")
+  location     String?
+  createdAt    DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt    DateTime   @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  owner    SiteOwner   @relation(fields: [ownerId], references: [id], onDelete: Restrict)
+  // Composite FK: a post's type must match its category's section.
+  category Category    @relation(fields: [categoryId, postType], references: [id, section], onDelete: Restrict, onUpdate: Restrict)
+  cover    Media?      @relation(fields: [coverMediaId], references: [id], onDelete: SetNull)
+  blocks   PostBlock[]
+
+  @@index([status, postType, publishedAt(sort: Desc)])
+  @@index([categoryId, postType])
+  @@index([ownerId])
+  @@index([coverMediaId])
+  @@map("post")
+}
+
+model PostBlock {
+  id        Int       @id @default(autoincrement())
+  postId    Int       @map("post_id")
+  mediaId   Int?      @map("media_id")
+  position  Int
+  blockType BlockType @map("block_type")
+  content   String?
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  post  Post   @relation(fields: [postId], references: [id], onDelete: Cascade)
+  media Media? @relation(fields: [mediaId], references: [id], onDelete: Restrict)
+
+  @@unique([postId, position])
+  @@index([mediaId])
+  @@map("post_block")
+}
+
+// ─── Readers ────────────────────────────────────────────
+
+model Subscriber {
+  id           Int              @id @default(autoincrement())
+  ownerId      Int              @map("owner_id")
+  email        String           @unique @db.Citext
+  source       SubscriberSource
+  subscribedAt DateTime         @default(now()) @map("subscribed_at") @db.Timestamptz(6)
+  isActive     Boolean          @default(true) @map("is_active")
+  createdAt    DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt    DateTime         @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  owner SiteOwner @relation(fields: [ownerId], references: [id], onDelete: Restrict)
+
+  @@index([ownerId])
+  @@map("subscriber")
 }
