@@ -118,7 +118,7 @@ Both must be whole numbers of at least 1; anything else (including `limit` over 
 | `RATE_LIMITED`          | 429    | Too many requests from this IP.                              |
 | `INTERNAL_ERROR`        | 500    | Anything unexpected.                                         |
 
-Codes already implemented: `NOT_FOUND`, `PROFILE_NOT_FOUND`, `POST_NOT_FOUND`, `CONFLICT`, `RECORD_NOT_FOUND`, `VALIDATION_ERROR` (with `details`, and for malformed JSON) and `INTERNAL_ERROR`. The other specific codes beyond those in the spec are proposals; adjust them as the code is written, and keep this table in sync.
+Codes already implemented: `NOT_FOUND`, `PROFILE_NOT_FOUND`, `POST_NOT_FOUND`, `RATE_LIMITED`, `CONFLICT`, `RECORD_NOT_FOUND`, `VALIDATION_ERROR` (with `details`, and for malformed JSON) and `INTERNAL_ERROR`. The other specific codes beyond those in the spec are proposals; adjust them as the code is written, and keep this table in sync.
 
 ## Structure
 
@@ -291,8 +291,13 @@ Content-Type: application/json
 ```
 
 ```json
-{ "success": true, "data": null }
+{ "success": true, "data": { "subscribed": true } }
 ```
+
+- Body: `email` (trimmed, valid, at most 255 characters) and `source` (`BLOG`, `POST` or `ABOUT`: the page the form was on). Schema: `subscribeBodySchema` in `shared/src/validators/subscribers.ts`. Other fields, such as `ownerId` or `isActive`, are dropped.
+- Upsert on `email`: a new email creates an active subscriber owned by the site owner; an existing one (any capitalisation, since the column is `citext`) is set back to `isActive: true`, keeping its original `source` and `subscribedAt`.
+- The response is always the one above (`SubscribeResult`), new or not. No subscriber data is ever returned.
+- Rate limit: 5 requests per 10 minutes per IP, invalid ones included; the sixth gets `429 RATE_LIMITED` with a `Retry-After` header (see [security.md](security.md#rate-limiting)).
 
 ## Auth routes
 

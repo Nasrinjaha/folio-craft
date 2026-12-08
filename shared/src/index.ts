@@ -2,5 +2,7 @@
 export type * from './api.js';
 export type * from './posts.js';
 export type * from './profile.js';
+export type * from './subscribers.js';
 export * from './validators/categories.js';
 export * from './validators/posts.js';
+export * from './validators/subscribers.js';
