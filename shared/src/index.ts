@@ -1,2 +1,3 @@
 // Shared types and Zod schemas used by both server and client.
-export {};
+export type * from './api.js';
+export type * from './profile.js';

@@ -141,6 +141,22 @@ The rules that matter most day to day:
 
 On a conflict between a rule and another doc, the other doc wins; say so in the plan or review.
 
+## Testing
+
+The server is tested with **Vitest** and **Supertest** against a **real Postgres test database**, so ordering, constraints and `select` allow-lists are checked for real, not mocked.
+
+- **Where:** `server/test/**/*.test.ts`. Helpers in `server/test/helpers/`.
+- **Run:** `npm run test -w server`.
+- **Database:** `my_portfolio_test`, set in `server/.env.test` (template: `server/.env.test.example`). Setup steps are in [database-setup.md](database-setup.md). Before the run, `test/global-setup.ts` applies the migrations with `prisma migrate deploy`.
+- **Safety:** the suite refuses to start unless the database name ends in `_test`, because it empties every table.
+- **Isolation:** each test starts from an empty database (`resetDb()` truncates all app tables) and seeds only what it needs. Test files run one at a time (`fileParallelism: false`) because they share the database.
+- **HTTP tests** call `createApp()` from `src/app.ts` with Supertest; they never start a server on a port.
+- **What to cover for a route:** the success shape (exact keys), ordering, fields that must never appear (deep key scan), and each error status and `code`.
+- **Seed data out of order** (shuffled `sortOrder`/`position`) so an ordering test fails if the code stops sorting.
+- **Types:** the server's `tsconfig.json` only includes `src`, so `npm run typecheck` doesn't check test files and Vitest doesn't typecheck either. ESLint still lints them. A tests tsconfig is **TBD**.
+
+Client tests: **TBD**.
+
 ## What the tooling enforces today
 
 | Rule                                        | Enforced by                                        |

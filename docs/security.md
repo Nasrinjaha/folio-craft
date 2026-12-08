@@ -14,7 +14,7 @@ Security rules for the whole app. Details live in the topic docs: [auth.md](auth
 
 | Variable                | Secret | Purpose                                                    | In `server/.env.example` |
 | ----------------------- | ------ | ---------------------------------------------------------- | ------------------------ |
-| `NODE_ENV`              | No     | `development` or `production`                              | Yes                      |
+| `NODE_ENV`              | No     | `development`, `test` or `production` (default `development`) | Yes                   |
 | `PORT`                  | No     | Port the API listens on                                    | Yes                      |
 | `CLIENT_URL`            | No     | The allowed CORS origin                                    | Yes                      |
 | `DATABASE_URL`          | Yes    | Postgres connection string for Prisma                      | Yes                      |
@@ -24,7 +24,9 @@ Security rules for the whole app. Details live in the topic docs: [auth.md](auth
 | `CLOUDINARY_API_KEY`    | No     | Cloudinary key, sent with signed uploads                   | Not yet                  |
 | `CLOUDINARY_API_SECRET` | Yes    | Signs uploads and calls the Admin API; server only         | Not yet                  |
 
-The server validates its environment with Zod at startup and refuses to start if a required variable is missing or malformed (for example, `JWT_SECRET` shorter than 32 bytes).
+The server validates its environment with Zod at startup and refuses to start if a required variable is missing or malformed (for example, `JWT_SECRET` shorter than 32 bytes). The schema is `server/src/config/env.ts`; add each new variable there as well as to `.env.example`.
+
+The test suite reads `server/.env.test` instead (template `server/.env.test.example`, gitignored like `.env`). It only needs `DATABASE_URL`, pointing at a database whose name ends in `_test`; see [coding-standards.md](coding-standards.md#testing).
 
 ## JWT secret
 
