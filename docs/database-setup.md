@@ -634,6 +634,45 @@ if (process.env.NODE_ENV !== 'production') {
 
 ---
 
+## ধাপ ১২: টেস্টের জন্য আলাদা ডাটাবেস
+
+সার্ভারের টেস্ট (`npm run test -w server`) আসল Postgres-এ চলে, কিন্তু **আলাদা একটা ডাটাবেসে**। প্রতিটা টেস্টের আগে সব টেবিল খালি করা হয়, তাই কখনো `my_portfolio` (ডেভেলপমেন্টের ডাটাবেস) ব্যবহার করবেন না।
+
+1. pgAdmin-এ ধাপ ৪-এর মতো আরেকটা ডাটাবেস বানান:
+   - **Database:** `my_portfolio_test`
+   - **Owner:** `portfolio_app`
+
+   অথবা Query Tool-এ:
+
+   ```sql
+   CREATE DATABASE my_portfolio_test OWNER portfolio_app ENCODING 'UTF8';
+   ```
+
+2. `server/.env.test.example` কপি করে `server/.env.test` বানান, আর পাসওয়ার্ড বসান:
+
+   ```powershell
+   cd server
+   Copy-Item .env.test.example .env.test
+   ```
+
+   ```env
+   DATABASE_URL="postgresql://portfolio_app:এখানে-শক্ত-পাসওয়ার্ড@localhost:5432/my_portfolio_test?schema=public"
+   ```
+
+3. টেস্ট চালান:
+
+   ```powershell
+   npm run test -w server
+   ```
+
+   শুরুতে টেস্ট নিজেই `prisma migrate deploy` চালিয়ে টেস্ট ডাটাবেসে সব মাইগ্রেশন বসিয়ে নেয়। আলাদা করে মাইগ্রেট করতে হয় না।
+
+> **নিরাপত্তা:** ডাটাবেসের নাম `_test` দিয়ে শেষ না হলে টেস্ট চালু হতেই রাজি হবে না। এতে ভুল করে ডেভেলপমেন্টের ডাটাবেস খালি হয়ে যাওয়ার সুযোগ থাকে না।
+
+> `.env.test` ফাইলও `.gitignore`-এ আছে (`.env.*`), তাই git-এ যাবে না।
+
+---
+
 ## পরে স্কিমা বদলাতে হলে
 
 | কাজ | কমান্ড | কখন |

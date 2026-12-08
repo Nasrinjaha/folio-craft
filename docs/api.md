@@ -106,6 +106,7 @@ List endpoints take `page` and `limit` query parameters and return `meta: { page
 | `CATEGORY_NOT_FOUND`    | 404    | No category with that id.                                    |
 | `MEDIA_NOT_FOUND`       | 404    | No media row with that id, or the asset isn't on Cloudinary. |
 | `SUBSCRIBER_NOT_FOUND`  | 404    | No subscriber with that id.                                  |
+| `PROFILE_NOT_FOUND`     | 404    | `GET /api/v1/profile` when no owner row exists yet.          |
 | `RECORD_NOT_FOUND`      | 404    | A profile-list item doesn't exist; also Prisma `P2025`.      |
 | `SLUG_TAKEN`            | 409    | Another post already uses that slug.                         |
 | `CATEGORY_HAS_POSTS`    | 409    | Deleting a category that still has posts.                    |
@@ -115,7 +116,7 @@ List endpoints take `page` and `limit` query parameters and return `meta: { page
 | `RATE_LIMITED`          | 429    | Too many requests from this IP.                              |
 | `INTERNAL_ERROR`        | 500    | Anything unexpected.                                         |
 
-The specific codes beyond those in the spec (everything except `POST_NOT_FOUND`) are proposals; adjust them as the code is written, and keep this table in sync.
+Codes already implemented: `NOT_FOUND`, `PROFILE_NOT_FOUND`, `CONFLICT`, `RECORD_NOT_FOUND`, `VALIDATION_ERROR` (malformed JSON) and `INTERNAL_ERROR`. The other specific codes beyond those in the spec (everything except `POST_NOT_FOUND`) are proposals; adjust them as the code is written, and keep this table in sync.
 
 ## Structure
 
@@ -151,6 +152,42 @@ No auth. They only ever return `PUBLISHED` posts and public fields.
 `POST /api/v1/subscribers` returns the same `200` whether the email is new or already subscribed, so the route can't be used to check who is on the list.
 
 Unsubscribe link: TBD. It needs a signed token.
+
+### Example: profile
+
+```http
+GET /api/v1/profile
+```
+
+```json
+{
+  "success": true,
+  "data": {
+    "name": "Your Name",
+    "initials": "YN",
+    "role": "Full-stack developer",
+    "tagline": "Building calm software",
+    "intro": "I build web apps…",
+    "quote": "Simple is hard.",
+    "email": "me@example.com",
+    "latestTrip": "Kyoto, Japan",
+    "resumeUrl": "https://example.com/resume.pdf",
+    "photo": { "secureUrl": "https://res.cloudinary.com/...", "width": 800, "height": 1000, "altText": "Portrait" },
+    "socialLinks": [{ "id": 2, "platform": "github", "handleOrUrl": "https://github.com/..." }],
+    "facts": [{ "id": 1, "icon": "map-pin", "label": "Based in", "value": "Dhaka" }],
+    "storyParagraphs": [{ "id": 1, "content": "…" }],
+    "skills": [{ "id": 4, "name": "React", "icon": "atom", "tone": "BLUE" }],
+    "projects": [{ "id": 1, "name": "Shop", "projectType": "E-commerce", "color": "#3E5BA9", "url": "https://...", "image": null }],
+    "experiences": [{ "id": 2, "role": "Senior developer", "organization": "Now Co", "startYear": 2021, "endYear": null, "description": "…", "isCurrent": true }],
+    "services": [{ "id": 3, "label": "Web apps", "icon": "layout", "tone": "BLUE" }]
+  }
+}
+```
+
+- The type is `PublicProfile` from `@my-portfolio/shared`. `photo` and a project's `image` are `null` when not set.
+- Lists are ordered by `sortOrder` (story paragraphs by `position`). Experiences: current role first, then `startYear` descending.
+- Built from an explicit Prisma `select`, so `passwordHash`, `failedLoginCount`, `lockedUntil`, sessions, owner ids, ordering columns, timestamps and Cloudinary internals never appear.
+- No owner row yet: `404 PROFILE_NOT_FOUND`.
 
 ### Example: list posts
 
