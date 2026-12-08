@@ -155,7 +155,14 @@ The server is tested with **Vitest** and **Supertest** against a **real Postgres
 - **Seed data out of order** (shuffled `sortOrder`/`position`) so an ordering test fails if the code stops sorting.
 - **Types:** the server's `tsconfig.json` only includes `src`, so `npm run typecheck` doesn't check test files and Vitest doesn't typecheck either. ESLint still lints them. A tests tsconfig is **TBD**.
 
-Client tests: **TBD**.
+The client's components are tested with **Vitest**, **Testing Library** and **jsdom**.
+
+- **Where:** `client/test/**/*.test.tsx`, one file per component area (`core`, `content`, `blog`, `forms`). Setup in `client/test/setup.ts`, which loads the jest-dom matchers and cleans up after each test.
+- **Run:** `npm run test -w client`. `vitest.config.ts` reuses the Vite config, so the `@` alias works in tests.
+- **Types:** `client/tsconfig.test.json` is part of `tsc -b`, so `npm run typecheck` checks the tests too.
+- **Query like a user:** by role and accessible name (`getByRole('button', { name: 'Next slide' })`), not by class or test id. Checking the name also tests the ARIA.
+- **Interaction:** `@testing-library/user-event` for clicks and keys (Tab, Space, Enter, arrows). Use fake timers (`vi.useFakeTimers()`) for timed behaviour such as autoplay.
+- **What to cover for a component:** it renders its content, key variants set the right ARIA, and keyboard behaviour works. Visual checks belong on the `/dev/components` page (see [ui.md](ui.md#dev-component-gallery)).
 
 ## What the tooling enforces today
 

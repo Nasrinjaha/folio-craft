@@ -48,6 +48,10 @@ React + Vite single-page app.
 | `/client/src/components/<area>`     | Feature components for one area (`core`, `content`, `blog`, `forms`, `navigation`), built from UI primitives. |
 | `/client/src/components/admin`      | Admin-only components. Never imported by public pages.                 |
 | `/client/src/components/ui`         | shadcn UI primitives with no feature or business knowledge.            |
+| `/client/src/pages/dev`             | Dev-only pages, loaded only when `import.meta.env.DEV` (the `/dev/components` gallery). Never in production builds. |
+| `/client/src/hooks`                 | Shared React hooks.                                                    |
+| `/client/src/lib`                   | Small helpers: `cn` (configured for the theme), the focus-ring classes. |
+| `/client/test`                      | Component tests (Vitest + Testing Library, jsdom).                     |
 
 Dependencies point down: pages use feature components, feature components use UI primitives. UI primitives never import from feature components or pages. See [ui.md](ui.md) for the full component conventions.
 
