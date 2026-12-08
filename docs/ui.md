@@ -47,6 +47,20 @@ Variants are defined in one place per component (with `cva`, as shadcn does) and
 
 The `sky | blue | steel` tone names are the design's legacy names: `sky` renders lavender, `blue` renders primary, `steel` renders accent. They match the `Tone` enum stored on Skill and Service (`SKY`, `BLUE`, `STEEL`; see [database.md](database.md#owner-and-profile)), so a stored tone is passed straight through, lower-cased.
 
+### Where the components live
+
+The feature components are built (`client/src/components/{core,content,blog,forms}`, one kebab-case file each, with its `XProps` type exported). Shared pieces:
+
+- `src/lib/utils.ts`: `cn`, configured with this theme's custom keys, so `text-h1` counts as a font size and `shadow-primary` as a shadow. Without that, merging would drop a `text-white` next to `text-h1`.
+- `src/lib/focus.ts`: `focusRing` / `focusRingInverse`, the focus classes from [Focus](#focus). It adds `outline-solid` because primitives set `outline-none`, and `ring-0` to turn off the primitives' own ring.
+- `src/hooks/use-prefers-reduced-motion.ts`: used by the carousel to stop autoplay.
+
+Numeric size props are typed unions that map to theme classes, never inline styles: IconButton `size` is `32 | 40 | 48 | 56`, and BentoCard `padding` is `16 | 24 | 32 | 40`.
+
+### Dev component gallery
+
+`/dev/components` (`src/pages/dev/components-page.tsx`) shows every component with each variant, size, tone and state, for visual checks against the original design (`reference/Portfolio Site (standalone).html`). `main.tsx` loads it with `React.lazy` only when `import.meta.env.DEV` is true, so production builds don't contain it. Add each new component or variant to it.
+
 ### Variant or new component?
 
 - **Add a variant** when the element has the same structure and behaviour and only its look changes (a dark Button, a small Badge, an ink BentoCard).
@@ -101,7 +115,7 @@ Props: `variant`, `size`, `iconLeft`, `iconRight`, `arrow`, `disabled`, `fullWid
 
 #### IconButton
 
-Props: `icon`, `label` (required; used as `aria-label` and `title`), `variant`, `size` (default 40px), `disabled`.
+Props: `icon`, `label` (required; used as `aria-label` and `title`), `variant`, `size` (`32 | 40 | 48 | 56`, default 40), `disabled`.
 
 A square button, `rounded-md`. The icon is 45% of the button size.
 
@@ -137,7 +151,7 @@ Admin status badges reuse these tones: Draft = `outline`, Published = `steel`.
 
 #### FilterPill
 
-Props: `active`, `count`, `onClick`. Renders `<button aria-pressed={active}>`. Size: `h-10 px-4 rounded-full gap-2 text-sm`.
+Props: `active`, `count`, `onClick`. Renders `<button aria-pressed={active}>`. Size: `h-10 px-4 rounded-full gap-2 text-sm`. Wrap a row of pills in `FilterPillGroup` (required `label`), which renders the labelled `role="group"`.
 
 | State   | Background   | Text      | Border           | Weight |
 | ------- | ------------ | --------- | ---------------- | ------ |
@@ -149,7 +163,9 @@ Props: `active`, `count`, `onClick`. Renders `<button aria-pressed={active}>`. S
 
 #### Icon
 
-Props: `name` (Lucide, kebab-case), `size` (default 20), `strokeWidth` (default 1.75), `color` (default `currentColor`). Always `aria-hidden="true"`; the parent element provides the label.
+Props: `icon` (a Lucide component, e.g. `ArrowRight`), `size` (default 20), `strokeWidth` (default 1.75), `color` (default `currentColor`). Always `aria-hidden="true"`; the parent element provides the label.
+
+**Deviation:** the design passes a kebab-case `name`. Looking icons up by name would bundle every Lucide icon or load each one async, so `Icon` takes the component and only the icons in use are bundled.
 
 ### Forms
 
@@ -185,9 +201,11 @@ Props: `label`, `placeholder`, `buttonLabel` (default "Subscribe"), `inverse`, `
 | Focus          | `primary-400` + `shadow-focus`   |               |
 | Button hover   |                                  | `primary-500` |
 | Success        |                                  | `accent-600`, label "Subscribed" with a `check` icon. Resets when the user edits the input. |
-| Invalid        | Blocked by the shared email schema. Message styling **TBD** (the design shows none). | |
-| Loading        | **TBD** (submit disabled while the request runs) | |
-| API error      | **TBD** visual; `429` and `500` per [errors-and-validation.md](errors-and-validation.md) | |
+| Invalid        | Blocked by the shared email schema (`subscribeBodySchema.shape.email`); the input gets `aria-invalid`. Message: **provisional**, as for API error. | |
+| Loading        | **Provisional:** submit disabled (still focusable), label "Subscribing…", form `aria-busy`. No other visual change. | |
+| API error      | **Provisional:** the rejected `onSubmit`'s message (or "Something went wrong. Please try again.") in one 13px line under the field, `role="alert"`: `text-error` (4.86:1 on white), or `white/82` when `inverse` (error red is 3.26:1 on navy). | |
+
+The provisional states use existing tokens until the design covers them. `onSubmit(input: SubscribeInput) => Promise<void>` is a prop; the API call is wired up when the pages are built.
 
 It posts to `POST /api/v1/subscribers` (see [api.md](api.md#public-routes)). The API answers `200` whether or not the email was already subscribed, so success is shown either way.
 
@@ -209,7 +227,7 @@ Props: `eyebrow`, `before`, `accent`, `after`, `description`, `as` (default `h2`
 
 #### BentoCard
 
-Props: `title`, `tone`, `icon`, `action`, `padding` (default 32), `interactive`, `onClick`.
+Props: `title`, `tone`, `icon`, `action`, `padding` (`16 | 24 | 32 | 40`, default 32), `interactive`. There's no `onClick`: a `<section>` isn't keyboard-focusable, so a clickable card puts a real link inside (see [Accessibility](#accessibility)).
 
 - Base: `<section>`, `rounded-xl`, flex column, `gap-6`, `overflow-hidden`.
 - Header row (`justify-between gap-4`): title (`text-[22px] font-bold tracking-snug`), then either `action` or a 40px `rounded-md` icon chip with a 20px icon.
