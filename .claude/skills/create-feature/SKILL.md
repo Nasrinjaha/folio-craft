@@ -29,6 +29,8 @@ Read every doc listed under "Docs referenced" in the plan. Always also read:
 
 Use the Project Docs list in `CLAUDE.md` for any other area the work touches (for example `docs/errors-and-validation.md` for routes that take input, `docs/security.md` for env variables or rendering stored content).
 
+If the plan touches client React code (`client/src`), invoke the `vercel-react-best-practices` skill and read its "This project" section before writing components, pages or hooks. Open the individual `rules/*.md` files for the rules the work touches (for example `bundle-dynamic-imports` for a lazy admin page, `async-parallel` for a page that loads several resources).
+
 ### 3. Pull live library docs
 
 Before using a library API, fetch its current docs through Context7 (`resolve-library-id`, then `query-docs`), as described in the Context7 Use section of `CLAUDE.md`. Ask for the version in the relevant `package.json`. Look up each library the feature touches, for example Prisma 7, Express 5, Zod 4, React 19, Tailwind 4 or shadcn/ui.

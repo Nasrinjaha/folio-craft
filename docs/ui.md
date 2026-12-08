@@ -1,8 +1,8 @@
 # UI
 
-The UI is built with React, shadcn/ui and Tailwind CSS v4. It keeps the visual style of the existing "Cotton Candy" portfolio design: a bento-card grid, big confident headings and lots of whitespace, in a calm palette of deep periwinkle, soft lavender and warm cream on a cool off-white page, with navy for text and dark surfaces. The source of truth for the tokens is the design's UI kit ("Portfolio — UI kit"). The content (writing, projects and photos) comes first, not the chrome.
+The UI is built with React, shadcn/ui and Tailwind CSS v4. It follows the "Cotton Candy" portfolio design system (the **Periwinkle** palette): a bento-card grid, big confident headings and lots of whitespace, in deep periwinkle, soft lavender and warm cream on a cool off-white page, with navy for text and dark surfaces. The content (writing, projects and photos) comes first, not the chrome.
 
-This doc records decisions already made in the current design. Anything not yet decided is marked **TBD**; don't invent values for it.
+The source of truth is the design-system project (`design-system.md`, `ui.md`, its `tokens/*.css` and `components/` React source). This doc records its decisions, translated to this project's stack (Tailwind v4 config in CSS, shadcn variables). Anything the design doesn't define is marked **TBD**; don't invent values for it. Where this doc departs from the design on purpose, it says so under **Deviation**.
 
 See [architecture.md](architecture.md) for the client folder layout and [database.md](database.md) for the data behind these screens.
 
@@ -19,15 +19,15 @@ See [architecture.md](architecture.md) for the client folder layout and [databas
 
 ### Feature components by area
 
-Each component in the current design maps to a feature component built on shadcn.
+Each component in the design maps to a feature component built on shadcn. Their specs are in [Components](#components).
 
 | Area         | Components                                                                                     |
 | ------------ | ---------------------------------------------------------------------------------------------- |
-| `core`       | Button, IconButton, Badge, FilterPill, Icon. Icons use `lucide-react`, which the design already uses by name. |
-| `content`    | BentoCard, SectionTitle (eyebrow, plain text and accent-coloured words), SkillTile, TimelineItem |
-| `blog`       | BlogCard, StoryCard (journal), FeaturedCarousel                                                |
+| `core`       | Button, IconButton, Badge, FilterPill, Icon                                                    |
 | `forms`      | Input, NewsletterForm                                                                          |
-| `navigation` | SiteNav (sticky, pill-shaped), SiteFooter                                                      |
+| `content`    | SectionTitle, BentoCard, SkillTile, TimelineItem                                               |
+| `blog`       | BlogCard (technical posts), StoryCard (journal), FeaturedCarousel                              |
+| `navigation` | SiteNav, SiteFooter                                                                            |
 
 ### Naming
 
@@ -39,281 +39,779 @@ Each component in the current design maps to a feature component built on shadcn
 
 Visual options go through three props, each a small string union:
 
-- `variant`: the kind of thing, e.g. `primary | secondary | ghost`, `light | dark`.
+- `variant`: the kind of thing, e.g. Button `primary | dark | soft | secondary | ghost`.
 - `size`: `sm | md | lg`.
-- `tone`: the colour intent, e.g. `neutral | accent | success | warning | error`.
+- `tone`: the colour family, e.g. Badge `sky | blue | steel | ink | glass | outline`, BentoCard `white | sky | blue | steel | wash | ink`.
 
 Variants are defined in one place per component (with `cva`, as shadcn does) and map only to tokens. Pages pass these props; they don't pass `className` to change colour, type or spacing.
 
+The `sky | blue | steel` tone names are the design's legacy names: `sky` renders lavender, `blue` renders primary, `steel` renders accent. They match the `Tone` enum stored on Skill and Service (`SKY`, `BLUE`, `STEEL`; see [database.md](database.md#owner-and-profile)), so a stored tone is passed straight through, lower-cased.
+
 ### Variant or new component?
 
-- **Add a variant** when the element has the same structure and behaviour and only its look changes (a dark BentoCard, a small Badge, an error-toned Input).
+- **Add a variant** when the element has the same structure and behaviour and only its look changes (a dark Button, a small Badge, an ink BentoCard).
 - **Add a component** when the structure, content or behaviour differs (StoryCard vs BlogCard), or when a variant would need props that only it uses.
+
+## Shared state rules
+
+| State              | Rule |
+| ------------------ | ---- |
+| Hover              | Colour/background shift (`duration-fast`) plus a small lift. Shadow changes use `duration-base`. |
+| Press              | `scale-[.98]` on buttons. |
+| Focus              | `focus-visible:shadow-focus` plus a 2px `primary-400` outline (see [Focus](#focus)). Inputs also switch to a `primary-400` border. |
+| Disabled           | `opacity-45 cursor-not-allowed`, no hover or press effects. |
+| Loading / skeleton | **TBD** |
+| Empty              | **TBD** for public pages (copy and visuals not designed). Admin empty states are in [admin.md](admin.md). |
+| Error              | Input field errors are defined below. API errors follow [errors-and-validation.md](errors-and-validation.md); their visual design is **TBD**. |
+
+## Components
+
+Class names below use the Tailwind theme in [Tokens](#tokens). Icons are Lucide (`lucide-react`), stroke 1.75, round caps and joins, always `aria-hidden`. Text is never replaced by an emoji.
+
+### Core
+
+#### Button
+
+Props: `variant`, `size`, `iconLeft`, `iconRight`, `arrow`, `disabled`, `fullWidth`, `type`.
+
+| Size         | Height      | Padding-x   | Font | Icon |
+| ------------ | ----------- | ----------- | ---- | ---- |
+| sm           | 40 `h-10`   | 16 `px-4`   | 14   | 17   |
+| md (default) | 48 `h-12`   | 24 `px-6`   | 15   | 18   |
+| lg           | 56 `h-14`   | 32 `px-8`   | 16   | 19   |
+
+| Variant           | Background     | Text         | Border           | Hover bg                       | Hover shadow     |
+| ----------------- | -------------- | ------------ | ---------------- | ------------------------------ | ---------------- |
+| primary (default) | `primary-400`  | white        | `primary-400`    | `primary-500`                  | `shadow-primary` |
+| dark              | `accent-800`   | white        | `accent-800`     | `accent-900`                   | `shadow-md`      |
+| soft              | `lavender-100` | `accent-800` | `lavender-100`   | `lavender-200`                 | none             |
+| secondary         | white          | `ink-900`    | `border-default` | `ink-50`, border `ink-300`     | `shadow-sm`      |
+| ghost             | transparent    | `ink-900`    | transparent      | `lavender-50`                  | none             |
+
+- Base: `inline-flex items-center justify-center gap-2 rounded-md font-semibold tracking-[-0.005em] whitespace-nowrap`.
+- Hover: `-translate-y-px`. Active: `scale-[.98]`.
+- `arrow` adds a trailing `arrow-right` icon that moves 3px right on hover. `fullWidth` gives `flex w-full`.
+- Loading state: **TBD**.
+
+```tsx
+<button className="inline-flex h-12 items-center justify-center gap-2 rounded-md border border-primary-400 bg-primary-400 px-6 text-[15px] font-semibold text-white transition duration-fast ease-out-soft hover:-translate-y-px hover:bg-primary-500 hover:shadow-primary active:scale-[.98] focus-visible:shadow-focus focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-400 disabled:cursor-not-allowed disabled:opacity-45 disabled:hover:translate-y-0">
+  Read the blog
+</button>
+```
+
+#### IconButton
+
+Props: `icon`, `label` (required; used as `aria-label` and `title`), `variant`, `size` (default 40px), `disabled`.
+
+A square button, `rounded-md`. The icon is 45% of the button size.
+
+| Variant           | Background                          | Icon         | Border           | Hover bg       |
+| ----------------- | ----------------------------------- | ------------ | ---------------- | -------------- |
+| outline (default) | white                               | `ink-900`    | `border-default` | `ink-50`       |
+| primary           | `primary-400`                       | white        | `primary-400`    | `primary-500`  |
+| solid             | `accent-800`                        | white        | `accent-800`     | `accent-900`   |
+| soft              | `lavender-100`                      | `accent-800` | `lavender-100`   | `lavender-200` |
+| glass             | `white/72` + `backdrop-blur-glass`  | `ink-900`    | `white/90`       | white          |
+
+Hover: `-translate-y-px shadow-sm`. Disabled: same as Button.
+
+#### Badge
+
+Props: `tone`, `size`. Pill shape, `font-semibold whitespace-nowrap`, 1px border (transparent unless `outline`). Not interactive, so it has no states.
+
+| Size         | Height | Padding-x | Font |
+| ------------ | ------ | --------- | ---- |
+| sm           | 24     | 8         | 12   |
+| md (default) | 28     | 12        | 13   |
+
+| Tone          | Background                           | Text          |
+| ------------- | ------------------------------------ | ------------- |
+| sky (default) | `lavender-100`                       | `accent-800`  |
+| blue          | `primary-100`                        | `primary-700` |
+| steel         | `accent-100`                         | `accent-800`  |
+| ink           | `accent-900`                         | white         |
+| glass         | `white/85` + `backdrop-blur-[8px]`   | `ink-900`     |
+| outline       | white, border `border-default`       | `ink-700`     |
+
+Admin status badges reuse these tones: Draft = `outline`, Published = `steel`.
+
+#### FilterPill
+
+Props: `active`, `count`, `onClick`. Renders `<button aria-pressed={active}>`. Size: `h-10 px-4 rounded-full gap-2 text-sm`.
+
+| State   | Background   | Text      | Border           | Weight |
+| ------- | ------------ | --------- | ---------------- | ------ |
+| Default | white        | `ink-700` | `border-default` | 500    |
+| Hover   | `ink-50`     | `ink-700` | `ink-300`        | 500    |
+| Active  | `accent-600` | white     | `accent-600`     | 600    |
+
+`count` shows after the label in `font-mono text-xs opacity-70`. Transition: all properties, `duration-fast`. Counts come from the API (`GET /api/v1/categories`); "All" means no filter and is not a category.
+
+#### Icon
+
+Props: `name` (Lucide, kebab-case), `size` (default 20), `strokeWidth` (default 1.75), `color` (default `currentColor`). Always `aria-hidden="true"`; the parent element provides the label.
+
+### Forms
+
+#### Input
+
+Props: `label`, `placeholder`, `type`, `icon`, `error`, `hint`, `multiline`, `rows` (default 4).
+
+- Structure: a `<label>` (flex column, `gap-2`) holding the label text (`text-sm font-semibold text-ink-700`), the field box, then the hint or error text (`text-[13px]`).
+- Field box: `min-h-12 rounded-md bg-white px-4 border gap-2`. Multiline adds `py-3 items-start resize-y`.
+- Input text: 15px, `ink-900`, leading 1.5. Leading icon: 18px, `ink-400` (decorative, so the low contrast is allowed).
+
+| State    | Border           | Shadow                        | Helper text                       |
+| -------- | ---------------- | ----------------------------- | --------------------------------- |
+| Default  | `border-default` | none                          | hint in `text-muted-foreground`   |
+| Focus    | `primary-400`    | `shadow-focus`                |                                   |
+| Error    | `error`          | focus shadow still applies    | message in `text-error`           |
+| Disabled | **TBD**          |                               |                                   |
+
+Field errors come from the API's `400 VALIDATION_ERROR` details or the shared Zod schema (see [errors-and-validation.md](errors-and-validation.md#rendering-validation-errors-on-the-client)).
+
+#### NewsletterForm
+
+Props: `label`, `placeholder`, `buttonLabel` (default "Subscribe"), `inverse`, `source` (`BLOG | POST | ABOUT`, sent to the API), `onSubmit`.
+
+- `<form>`: `max-w-[440px]`, flex column, `gap-2`.
+- Optional label: `text-sm font-medium text-muted-foreground`; `white/80` when `inverse`.
+- Field row: `h-14 rounded-lg bg-white border border-default shadow-sm`, padding `6px 6px 6px 16px`, holding a `mail` icon, the email input and the submit button.
+- Submit button: `h-11 px-4 rounded-[10px] text-sm font-semibold text-white` with a 16px `send` icon.
+
+| State          | Field                            | Submit button |
+| -------------- | -------------------------------- | ------------- |
+| Default        | `border-default` + `shadow-sm`   | `primary-400` |
+| Focus          | `primary-400` + `shadow-focus`   |               |
+| Button hover   |                                  | `primary-500` |
+| Success        |                                  | `accent-600`, label "Subscribed" with a `check` icon. Resets when the user edits the input. |
+| Invalid        | Blocked by the shared email schema. Message styling **TBD** (the design shows none). | |
+| Loading        | **TBD** (submit disabled while the request runs) | |
+| API error      | **TBD** visual; `429` and `500` per [errors-and-validation.md](errors-and-validation.md) | |
+
+It posts to `POST /api/v1/subscribers` (see [api.md](api.md#public-routes)). The API answers `200` whether or not the email was already subscribed, so success is shown either way.
+
+### Content
+
+#### SectionTitle
+
+Props: `eyebrow`, `before`, `accent`, `after`, `description`, `as` (default `h2`), `size` (`hero | display | h1 | h2 | h3`, default `h1`), `inverse`, `align` (`left | center`). Flex column, `gap-4`.
+
+- **Eyebrow:** pill, `h-8 px-3 text-[13px] font-semibold`, starting with a 6px `primary-400` dot. Light: `bg-lavender-100 text-accent-800`. Inverse: `bg-white/10 text-lavender-300`.
+- **Heading:** `font-bold tracking-tight`, leading 1 for the hero size and 1.1 otherwise. `ink-900`, or white when inverse.
+- **Accent phrase:** light is `text-accent-600` with a lavender-200 highlighter band across 66–92% of the line height; inverse is `text-lavender-300` with no band. One accent phrase per heading.
+
+  ```css
+  background-image: linear-gradient(transparent 66%, #E6DFF3 66%, #E6DFF3 92%, transparent 92%);
+  ```
+
+- **Description:** `max-w-[560px] text-[17px] leading-[1.6] text-muted-foreground`; inverse uses `white/82`.
+
+#### BentoCard
+
+Props: `title`, `tone`, `icon`, `action`, `padding` (default 32), `interactive`, `onClick`.
+
+- Base: `<section>`, `rounded-xl`, flex column, `gap-6`, `overflow-hidden`.
+- Header row (`justify-between gap-4`): title (`text-[22px] font-bold tracking-snug`), then either `action` or a 40px `rounded-md` icon chip with a 20px icon.
+
+| Tone            | Background                  | Border / shadow                 | Icon chip                               |
+| --------------- | --------------------------- | ------------------------------- | --------------------------------------- |
+| white (default) | white                       | `border-subtle` + `shadow-sm`   | `lavender-100` bg, `accent-600` icon    |
+| sky             | `lavender-100`              | none                            | white bg, `accent-600` icon             |
+| blue            | `primary-100`               | none                            | white bg, `accent-600` icon             |
+| steel           | `accent-100`                | none                            | white bg, `accent-600` icon             |
+| wash            | `ink-50`                    | none                            | white bg, `accent-600` icon             |
+| ink             | `accent-900`, white text    | none                            | `white/10` bg, `lavender-300` icon      |
+
+Interactive hover: `-translate-y-1 shadow-md` (`duration-base`). At most one tinted tile per row. Admin stat cards are BentoCards too.
+
+#### SkillTile
+
+Props: `icon`, `label`, `tone` (`sky | blue | steel | white`).
+
+- An 80px-wide column. Icon box: 56px, `rounded-md`, 24px icon in `accent-800`; the `white` tone adds a `border-subtle` border.
+- Label: `text-[13px] font-medium text-ink-700`, centred.
+- Hover: `-translate-y-0.5 shadow-sm`. Display-only, so no focus state.
+
+#### TimelineItem
+
+Props: `role`, `org`, `dates`, `description`, `current`, `last`. Grid: `grid-cols-[16px_1fr] gap-x-4`.
+
+- **Node:** 12px circle with a 2px `primary-400` border. When `current`: filled `primary-400` with a 4px `primary-100` ring.
+- **Connector:** a 2px `ink-100` line below the node, hidden when `last`.
+- **Content:** bottom padding 24px (0 on the last item). Role 16px bold `ink-900`. Meta line: `org` (semibold `ink-700`) · `dates` (mono 13px). Description 14px, leading 1.6, `ink-500`.
+
+Data comes from Experience, ordered current first, then by start year descending.
+
+### Blog
+
+#### BlogCard (technical posts)
+
+Props: `title`, `excerpt`, `date`, `category`, `image`, `tone` (index into the fallback fills), `readTime`, `href`.
+
+- `<article>`: `p-4 rounded-xl bg-white border border-subtle shadow-xs`, flex column, `gap-4`.
+- Top row: a 112px square thumbnail (`rounded-lg`, `object-cover`) with the category Badge (sky, sm) on the right.
+- Meta: `font-mono text-xs text-ink-500`, "date · readTime". Title: 18px bold, leading 1.35, tracking −0.01em. Excerpt: 14px `ink-500`, clamped to 2 lines.
+- No image: the thumbnail is filled with one of `lavender-300`, `accent-400`, `primary-400`, `lavender-200`, `accent-300`, `primary-200`.
+
+| State | Change |
+| ----- | ------ |
+| Hover | `-translate-y-1 shadow-md`, title turns `accent-800`, image `scale-105` (`duration-slow`) |
+| Focus | Via the stretched title link (see [Accessibility](#accessibility)); the card shows the same lift as hover |
+
+#### StoryCard (journal: travel, daily life, stories)
+
+Props: `title`, `excerpt`, `date`, `kind`, `location`, `image`, `tone`, `readTime`, `href`.
+
+- `<article>`: `p-2 rounded-xl bg-white border border-subtle shadow-xs`.
+- Media: `aspect-[4/3] rounded-lg`, with the `kind` Badge (glass, sm) absolutely at top-left (12px inset).
+- Body (`pt-4 px-3 pb-3`, `gap-2`): meta row with a `map-pin` icon + location (`accent-600` semibold 13px) · date (mono 12px); title 19px bold, leading 1.3; excerpt clamped to 2 lines; footer "Read story →" (`primary-700` semibold 14px) with the read time right-aligned.
+- Read time is `ink-500` 13px. **Deviation:** the design uses `ink-400` (3.18:1), which fails AA for text this size.
+- No image: one of three gradient fills (lavender-200 → primary-400, accent-200 → accent-600, primary-100 → lavender-300).
+
+Hover: lift + `shadow-md`, image `scale-105`, arrow moves 3px right.
+
+#### FeaturedCarousel
+
+Props: `posts[]` (`title`, `excerpt`, `category`, `date`, `image`, `slug`), `autoPlay` (ms, default 6000, `0` disables), `onOpen`.
+
+- **Track:** `overflow-hidden rounded-xl`; slides translate along X (`duration-slow`).
+- **Slide:** two-column auto-fit grid (`minmax(min(100%,300px),1fr)`), `gap-8`, padding `clamp(16px,3vw,32px)`. Backgrounds cycle `lavender-100` → `accent-100` → `primary-100`.
+  - Text column: "Featured" (ink, sm) + category (outline, sm) badges; title `clamp(24px,3vw,32px)` bold `tracking-tight`; excerpt 16px `ink-700`, max 440px; footer "Read article ↗" in `primary-700`, then the date in mono.
+  - Art column: `rounded-lg`, min height `clamp(200px,24vw,280px)`.
+- **Controls** (16px below the track): dots on the left (8px-high `ink-200` pills; the active dot is 32px wide `accent-600`, width animated); Previous (outline IconButton) and Next (primary IconButton) on the right.
+
+| State            | Behaviour |
+| ---------------- | --------- |
+| Autoplay         | Advances every `autoPlay` ms and loops. Off under `prefers-reduced-motion`. |
+| Hover / focus    | Autoplay pauses |
+| 0 posts          | Renders nothing. A designed empty state is **TBD**. |
+| 1 post           | No autoplay. Hiding the controls is **TBD**. |
+| Keyboard / swipe | Arrow keys move between slides (see [Accessibility](#accessibility)). Swipe is **TBD**. |
+
+Posts come from `GET /api/v1/posts?type=BLOG&featured=true`.
+
+### Navigation
+
+#### SiteNav
+
+Props: `name`, `initials`, `role`, `links[] {href, label}`, `active`, `cta` (default "Let's talk"), `onCta`, `inverse`. The collapse point is the `nav` breakpoint (801px).
+
+- **Bar:** `rounded-xl`, padding `8px 8px 8px 12px`, `backdrop-blur-glass`, `justify-between gap-4`. Light: `bg-white/82 border-subtle shadow-sm`. Inverse: `bg-navy/40 border-white/14`, no shadow.
+- **Brand:** a 40px `rounded-md` `primary-400` square with the initials (white, 800, 14px), then the name (16px bold) and optional role (13px muted). There is no logo; don't invent one. Name, initials and role come from SiteOwner.
+- **Links:** `px-4 py-2 rounded-md text-sm`, `gap-1` between links. Real `href`s, with `aria-current="page"` on the active one.
+
+| Link state | Light                                     | Inverse        |
+| ---------- | ----------------------------------------- | -------------- |
+| Default    | `ink-700`, 500                            | white          |
+| Hover      | `bg-ink-50`                               | `bg-white/8`   |
+| Active     | `bg-lavender-100 text-accent-800`, 600    | `bg-white/16`  |
+
+- **Below `nav`:** the links and CTA hide (`hidden nav:flex`) and a menu IconButton appears (`soft`, or `glass` when inverse), switching between `menu` and `x`.
+- **Mobile dropdown:** absolute, 8px below the bar, `p-2 rounded-xl bg-white border-subtle shadow-lg z-20 animate-fade-up`. Full-width link rows (`px-4 py-3`, 16px), then a full-width primary CTA. Choosing a link closes it; so do Esc and an outside click. Focus trapping is **TBD**.
+- **Sticky:** the page wraps the nav in a sticky container at `top-4` until the offset is decided (**TBD**).
+
+#### SiteFooter
+
+`bg-dark`, white text. Contents beyond the kit are **TBD**.
 
 ## Public site layout patterns
 
 ### Page shell
 
-A centred container (max 1200px) with fluid side padding, the sticky SiteNav at the top and a dark rounded SiteFooter at the bottom.
+```tsx
+// Page container
+<main className="mx-auto w-full max-w-container px-6">…</main>
 
-### Home
+// Section rhythm: 64–112px between sections
+<section className="py-section">…</section>
 
-- A bento grid: auto-fit columns, minimum 440px, 24px gap.
-- Full-width sections for the hero, featured posts and the journal.
-- Cards: About, Skills, Projects, Experience, Services and a dark "Let's work together" card.
+// Responsive card grid: auto-fit, no breakpoints
+<div className="grid gap-6 [grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr))]">…</div>
+```
 
-### Blog list
+- Centred container (max 1200px) with 24px side padding, the sticky SiteNav at the top and the SiteFooter at the bottom.
+- Each route's root uses `animate-fade-up`. Stagger delays are **TBD**.
 
-A dark gradient header, a newsletter row, a row of category filter pills and a card grid (auto-fill, minimum 300px).
+| Pattern       | Rule |
+| ------------- | ---- |
+| Section order | Eyebrow → heading with accent → muted description → content → action |
+| Bento         | 2 columns on desktop, 1 on mobile, via auto-fit (minimum 440px). Gap 24px. At most one tinted tile per row. |
+| Blog grid     | 3 columns at full width via auto-fit (minimum 300px). |
+| Journal grid  | Same as the blog grid, with StoryCards. |
+| Text measure  | Descriptions max 560px. |
 
-### About
+### Pages
 
-An intro with fact pills and a photo, the "My story" paragraphs with a quote figure, the journal with kind filter pills and counts, and a dark newsletter band.
-
-### Post page
-
-- A narrow reading column: header 720px, body 680px.
-- A 21:9 cover image.
-- The rendered post blocks: paragraph, heading, code, quote and image (`P`, `H2`, `PRE`, `QUOTE`, `IMAGE`).
-- A subscribe band, then a "Keep reading" grid of 3.
+| Page / section    | Composition |
+| ----------------- | ----------- |
+| Home hero         | `bg-hero` plus a soft radial lavender glow, `rounded-2xl`. A "Hi, I'm…" chip (initials circle in `primary-400`, white text) and the hero word "portfolio." in `text-hero` lowercase with a `primary-400` full stop. |
+| Home bento        | BentoCards: About, Skills (SkillTiles), Projects, Experience (TimelineItems), Services, and a contact tile (ink tone). |
+| Home "From my journal" | SectionTitle + the 3 latest StoryCards. |
+| Home featured     | FeaturedCarousel. |
+| Blog list hero    | `bg-dark` container, inverse SectionTitle, NewsletterForm (`inverse`, source `BLOG`). |
+| Blog list         | FilterPill row (All + blog categories) + BlogCard grid. |
+| About             | Intro with photo and fact pills, "My story" paragraphs with a quote, journal FilterPills (All / Travel / Daily life / Stories, with counts) + StoryCard grid, newsletter band (source `ABOUT`). |
+| Post / story page | A narrow reading column (header 720px, body 680px), a 21:9 cover image, the rendered blocks (`P`, `H2`, `PRE`, `QUOTE`, `IMAGE`), a subscribe band (source `POST`), then a "Keep reading" grid of 3. Prose and code block styles are **TBD**. |
+| Footer            | `bg-dark`, white text. Contents **TBD**. |
 
 ### Images
 
-Images come from Cloudinary.
+Images come from Cloudinary. Alt text always comes from `Media.altText`; a card image that repeats the title may use `alt=""`.
 
-| Use                   | Aspect ratio | Sizes |
-| --------------------- | ------------ | ----- |
-| Post cover            | 21:9         | TBD   |
-| Blog / story card     | TBD          | TBD   |
-| Project image         | TBD          | TBD   |
-| Owner photo           | TBD          | TBD   |
-| In-post image block   | TBD          | TBD   |
+| Use                   | Aspect ratio | Size |
+| --------------------- | ------------ | ---- |
+| Post cover            | 21:9         | TBD  |
+| BlogCard thumbnail    | 1:1          | 112px |
+| StoryCard media       | 4:3          | TBD  |
+| Carousel art          | Fills the column | min height `clamp(200px,24vw,280px)` |
+| Project image         | TBD          | TBD  |
+| Owner photo           | TBD          | TBD  |
+| In-post image block   | TBD          | TBD  |
 
-Lazy-loading rules: TBD. Alt text always comes from `Media.altText`.
+Lazy-loading and responsive `srcset` rules: **TBD**.
 
 ## Admin area layout patterns
 
-The admin area sits behind the secret route (see [database.md](database.md#admin-access)).
+The admin area sits behind the secret route (see [database.md](database.md#admin-access)). It reuses the public tokens and components.
 
 - **Password page:** a single centred card with one password field, an error state and a lockout message.
-- **Admin shell:** a side navigation for Posts, Categories, Profile, Media and Subscribers, with a top bar for logout. Exact look TBD; it reuses the same tokens as the public site.
-- **Data tables:** shadcn Table (TanStack Table TBD) for posts, subscribers and media, with search, filters, status badges (Draft / Published) and row actions.
-- **Forms:** shadcn Form with react-hook-form and the same Zod schemas the API uses, imported from `shared/src/validators`. The post editor has a reorderable block list and an image picker that uploads to Cloudinary.
+- **Admin shell:** a side navigation for Posts, Categories, Profile, Media and Subscribers, with a top bar for logout. Exact look **TBD**.
+- **Data tables:** shadcn Table (TanStack Table **TBD**) for posts, subscribers and media, with search, FilterPills, status Badges (Draft / Published) and row actions.
+- **Forms:** shadcn Form with react-hook-form and the same Zod schemas the API uses, imported from `shared/src/validators`, built from the Input spec above. The post editor has a reorderable block list and an image picker that uploads to Cloudinary.
 - **Stat cards:** published posts, drafts, journal entries and active subscribers, built on BentoCard.
 - **Media library:** a grid with a signed-upload dropzone, upload progress and alt-text editing.
-- **Feedback:** toasts for save, publish and delete, and a confirm dialog for every delete.
+- **Feedback:** toasts for save, publish and delete, and a confirm dialog (over `bg-scrim`) for every delete. Toast design **TBD**.
+
+## Content rules
+
+- First person and warm ("Hi, I'm…"). The reader is "you".
+- Title Case for post and story titles. Sentence case for headings, buttons and labels.
+- Excerpts are at most 2 lines. Buttons are 1–3 words.
+- Dates in full ("November 2, 2026"). Read time as "6 min". Locations as "City, Country" or "A → B".
+- No emoji.
+- The owner's name, role, photo and imagery come from the database. "Your Name" / "YN" are design placeholders only.
 
 ## Tokens
 
-Tokens are defined in Tailwind's `@theme` and mapped to shadcn's CSS variables. Components use tokens only, never raw values.
+Components use tokens only, never raw hex values.
 
-### Palette at a glance
+### Palette
 
-| Role       | Colour                         | Hex       | Used for                                                       |
-| ---------- | ------------------------------ | --------- | -------------------------------------------------------------- |
-| Primary    | Deep periwinkle                | `#3E5BA9` | Primary buttons, links on dark, active pills, brand marks      |
-| Secondary  | Lavender                       | `#DBD1ED` | Soft chips, secondary buttons, the hero gradient's end         |
-| Accent     | Slate                          | `#526A91` | Accent words in headings, eyebrows, secondary text             |
-| Warm wash  | Cream                          | `#F2EEDC` | Warm section backgrounds, the hero gradient's start            |
-| Page       | Cloud                          | `#F7F8FC` | The page background (not pure white)                           |
-| Card       | White                          | `#FFFFFF` | Cards and popovers, sitting on the cloud page                  |
-| Ink / dark | Navy                           | `#1C2233` | Headings, the footer and other dark surfaces                   |
-| Focus      | Light periwinkle               | `#ABBEED` | Focus halo, light accents on dark surfaces                     |
+Colour split: 60% cloud, white and cream surfaces · 30% lavender and periwinkle · 10% deep periwinkle actions.
 
-The design pairs one cool family (periwinkle → slate → navy) with two soft tints (lavender and cream). Cream is the only warm colour; keep it for washes and backgrounds, not text or buttons.
+| Name            | Hex       | Class                               | Use |
+| --------------- | --------- | ----------------------------------- | --- |
+| Deep periwinkle | `#3E5BA9` | `primary` / `primary-400`           | Primary buttons, active marks, the initials square |
+| Periwinkle      | `#ABBEED` | `periwinkle` / `accent-400`         | Highlights, focus halo, art fills |
+| Soft lavender   | `#DBD1ED` | `lavender` / `lavender-300`         | Secondary surfaces, accent text on dark |
+| Warm cream      | `#EDE8D0` | `cream`                             | Hero gradient start, washes |
+| Slate blue      | `#526A91` | `slate-blue` / `accent-600`         | Accent text, active filter pill, carousel dot |
+| Navy            | `#1C2233` | `navy` / `ink-900` / `accent-900`   | Headings, dark sections |
+| Cloud           | `#F7F8FC` | `cloud` / `ink-50` / `page`         | Page background |
+| White           | `#FFFFFF` | `white` / `card`                    | Cards, inputs |
 
 ### Colour scales
 
-The ramps keep their legacy names (`blue`, `sky`, `steel`) so existing component code still reads naturally, but their colours changed: `blue` is now periwinkle and `sky` is now lavender.
+The design's source tokens use legacy names (`blue-*`, `sky-*`, `steel-*`). In Tailwind they are renamed by role:
 
-| Scale                     | Values |
-| ------------------------- | ------ |
-| blue (periwinkle, primary) | 50 `#EEF1FA`, 100 `#E1E7F7`, 200 `#C7D2F1`, 400 `#3E5BA9`, 500 `#334C93` (hover), 700 `#2C4280` (links) |
-| sky (lavender, secondary)  | 50 `#F8F6FC`, 100 `#F0ECF8`, 200 `#E6DFF3`, 300 `#DBD1ED` |
-| steel (periwinkle → slate → navy, accent) | 50 `#F4F6FA`, 100 `#E8EDF7`, 200 `#D7E0F6`, 300 `#C2D0F2`, 400 `#ABBEED`, 600 `#526A91`, 800 `#34476A`, 900 `#1C2233` |
-| cream (warm wash)          | 50 `#F7F5EA`, 100 `#F2EEDC`, 200 `#EDE8D0` |
-| ink (cool navy neutrals)   | 50 `#F7F8FC`, 100 `#ECEEF4`, 200 `#DFE2EB`, 300 `#B7BBCB`, 400 `#8A90A5`, 500 `#626982`, 700 `#3D4560`, 800 `#2A3145`, 900 `#1C2233` |
-| status                     | success `#2F7D5B` (green-600), warning `#A97A1F` (amber-600), error `#C2465C` (red-600) |
+| Tailwind scale | Legacy name | Values |
+| -------------- | ----------- | ------ |
+| `primary`      | blue        | 50 `#EEF1FA`, 100 `#E1E7F7`, 200 `#C7D2F1`, 400 `#3E5BA9` (base), 500 `#334C93` (hover), 700 `#2C4280` (links) |
+| `lavender`     | sky         | 50 `#F8F6FC`, 100 `#F0ECF8`, 200 `#E6DFF3`, 300 `#DBD1ED` |
+| `accent`       | steel       | 50 `#F4F6FA`, 100 `#E8EDF7`, 200 `#D7E0F6`, 300 `#C2D0F2`, 400 `#ABBEED`, 600 `#526A91`, 800 `#34476A`, 900 `#1C2233` |
+| `cream`        | cream       | 50 `#F7F5EA`, 100 `#F2EEDC`, DEFAULT `#EDE8D0` |
+| `ink`          | ink         | 50 `#F7F8FC`, 100 `#ECEEF4`, 200 `#DFE2EB`, 300 `#B7BBCB`, 400 `#8A90A5`, 500 `#626982`, 700 `#3D4560`, 800 `#2A3145` (unused), 900 `#1C2233` |
+| status         |             | `success` `#2F7D5B`, `warning` `#A97A1F`, `error` `#C2465C`. Status tints for alerts and toasts are **TBD**. |
 
-Named core colours are aliases of ramp steps, not extra colours:
+| Ink step | Use |
+| -------- | --- |
+| 50       | Page background, hover fill |
+| 100      | Subtle borders, timeline line |
+| 200      | Default borders, inactive dots |
+| 300      | Hover borders |
+| 400      | Decorative icons only (never text) |
+| 500      | Muted text, meta |
+| 700      | Body text |
+| 900      | Headings, strong text |
 
-| Alias            | Same as                 |
-| ---------------- | ----------------------- |
-| `periwinkle-600` | blue-400 `#3E5BA9`      |
-| `periwinkle-300` | steel-400 `#ABBEED`     |
-| `lavender-200`   | sky-300 `#DBD1ED`       |
-| `slate-600`      | steel-600 `#526A91`     |
-| `navy-900`       | steel-900 = ink-900 `#1C2233` |
-| `cloud-50`       | ink-50 `#F7F8FC`        |
+### Semantic roles
 
-### Semantic tokens
+| Role                  | Value                    | Class |
+| --------------------- | ------------------------ | ----- |
+| Page background       | ink-50                   | `bg-page` (also shadcn `bg-background`) |
+| Wash                  | cream-50                 | `bg-wash` |
+| Tint                  | lavender-50              | `bg-tint` |
+| Card surface          | white                    | `bg-card` |
+| Inverse surface       | navy                     | `bg-inverse` |
+| Text strong           | ink-900                  | `text-ink-900` / `text-foreground` |
+| Text body             | ink-700                  | `text-ink-700` (set on `body`) |
+| Text muted            | ink-500                  | `text-muted-foreground` |
+| Text accent           | slate                    | `text-accent-600` |
+| Link                  | primary-700, hover ink-900 + underline | `text-primary-700` |
+| Border subtle         | ink-100                  | `border-subtle` |
+| Border default        | ink-200                  | `border-default` (also shadcn `border-border`) |
+| Action / hover        | primary-400 / primary-500 | `bg-action` / `hover:bg-action-hover` |
+| On action             | white                    | `text-on-action` |
+| Focus halo            | periwinkle               | `shadow-focus` |
+| Selection             | lavender-200 bg, ink-900 text | `selection:bg-lavender-200 selection:text-ink-900` |
 
-Components use these role names rather than ramp steps wherever one fits.
-
-| Group      | Token                  | Value                         |
-| ---------- | ---------------------- | ----------------------------- |
-| Background | `bg-page`              | cloud-50                      |
-|            | `bg-wash`              | cream-50                      |
-|            | `bg-tint`              | sky-50                        |
-| Surface    | `surface-card`         | white                         |
-|            | `surface-sky`          | sky-100                       |
-|            | `surface-blue`         | blue-100                      |
-|            | `surface-steel`        | steel-100                     |
-|            | `surface-cream`        | cream-100                     |
-|            | `surface-inverse`      | navy-900                      |
-| Text       | strong                 | ink-900 (headings)            |
-|            | body                   | ink-700                       |
-|            | muted                  | ink-500                       |
-|            | inverse                | white                         |
-|            | accent                 | slate-600                     |
-|            | link                   | blue-700                      |
-| Border     | `border-subtle`        | ink-100                       |
-|            | `border-default`       | ink-200                       |
-|            | `border-strong`        | ink-900                       |
-| Action     | `action-primary`       | periwinkle-600 (hover blue-500) |
-|            | `action-on-primary`    | white                         |
-|            | `action-dark`          | navy-900                      |
-| Focus      | `focus-ring`           | periwinkle-300                |
-| Status     | success, warning, error | green-600, amber-600, red-600 |
-
-**Tones for chips and tiles.** The `tone` enum stored on Skill and Service (`BLUE`, `SKY`, `STEEL`; see [database.md](database.md#owner-and-profile)) maps to `surface-blue`, `surface-sky` and `surface-steel`, with ink-900 text on all three.
-
-### Naming in Tailwind v4
-
-The design's CSS names some colour roles `--text-*` (for example `--text-body: ink-700`) and also names font sizes `--text-*` (`--text-body: 16px`). Those collide: in the design file the size is declared later and wins, so `color: var(--text-body)` silently falls back. Tailwind v4 also reserves the `--text-*` namespace for font sizes. So in `@theme`:
-
-- Font sizes stay `--text-*` (`--text-body: 16px` → `text-body`).
-- Text colour roles become `--color-fg-*`: `--color-fg-strong`, `--color-fg-body`, `--color-fg-muted`, `--color-fg-inverse`, `--color-fg-accent`, `--color-fg-link` (utilities `text-fg-body` and so on).
-- Ramps, aliases, surfaces, backgrounds and borders become `--color-*` (`--color-blue-400`, `--color-surface-cream`, `--color-bg-page`, `--color-border-subtle`), giving `bg-surface-cream`, `border-border-subtle` and so on.
-
-### Semantic mapping to shadcn
-
-shadcn uses `accent` as a hover/highlight **surface** (menu items, ghost buttons), not as a text colour. The brand accent (slate) therefore lives in `fg-accent`, and shadcn's `accent` gets a pale surface.
-
-| shadcn variable          | Token                                    |
-| ------------------------ | ---------------------------------------- |
-| `background`             | cloud-50 (`bg-page`)                     |
-| `foreground`             | ink-900                                  |
-| `card` / `popover`       | white                                    |
-| `card-foreground` / `popover-foreground` | ink-900                  |
-| `primary`                | periwinkle-600 = blue-400 (hover blue-500) |
-| `primary-foreground`     | white                                    |
-| `secondary`              | lavender-200 = sky-300                   |
-| `secondary-foreground`   | ink-900                                  |
-| `accent`                 | steel-100                                |
-| `accent-foreground`      | ink-900                                  |
-| `muted`                  | ink-100                                  |
-| `muted-foreground`       | ink-500                                  |
-| `destructive`            | red-600                                  |
-| `border` / `input`       | ink-200                                  |
-| `ring`                   | periwinkle-600 for the outline; periwinkle-300 for the soft halo (see [Accessibility](#accessibility)) |
-| inverse surface          | navy-900                                 |
+**Deviation, naming.** The design's Tailwind config defines colour keys `strong`, `body`, `muted`, `link` and an `accent` text alias. In this project those collide: `text-body` is also the 16px font size (Tailwind v4 uses `--text-*` for font sizes), `muted` and `accent` are shadcn surface colours, and `accent` is also the accent scale. So text colours use the scale steps and shadcn names in the table above, and there is no `--color-strong`, `--color-body`, `--color-muted` or `--color-link`.
 
 ### Typography
 
-- **Fonts:** Plus Jakarta Sans for display and body text; Geist Mono for code, dates and read times. Fallbacks: `system-ui, sans-serif` and `ui-monospace, monospace`.
+Fonts: **Plus Jakarta Sans** (display and body, 400–800) and **Geist Mono** (dates, read times, counts, code, 400–500).
 
-| Token   | Size                          |
-| ------- | ----------------------------- |
-| hero    | `clamp(64px, 11vw, 136px)`    |
-| display | `clamp(40px, 5.5vw, 56px)`    |
-| h1      | `clamp(32px, 4vw, 40px)`      |
-| h2      | 32px                          |
-| h3      | 24px                          |
-| h4      | 20px                          |
-| body-lg | 18px                          |
-| body    | 16px                          |
-| sm      | 14px                          |
-| xs      | 12px                          |
+**Deviation, loading.** The design loads both from the Google Fonts CDN. Here they are self-hosted with Fontsource (`@fontsource-variable/plus-jakarta-sans` and `@fontsource-variable/geist-mono`, replacing the scaffold's `@fontsource-variable/geist`), so fonts are served first-party: no request to Google, no layout shift from a slow CDN, and nothing to add to the CSP (see [security.md](security.md)).
 
-- **Weights:** regular 400, medium 500, semibold 600, bold 700, black 800.
-- **Line heights:** tight 1.05, snug 1.2, normal 1.5 (body default), relaxed 1.7.
-- **Letter spacing:** tight -0.03em, snug -0.015em, normal 0, wide 0.06em (eyebrows).
-- **Body defaults:** `bg-page` background, body text colour (ink-700), 16px, line height 1.5, antialiased.
+| Token   | Size                       | Class          | Typical weight / leading / tracking |
+| ------- | -------------------------- | -------------- | ----------------------------------- |
+| hero    | `clamp(64px, 11vw, 136px)` | `text-hero`    | 800, leading 1, −0.03em (the design's readme says −0.05em; which one is **TBD**) |
+| display | `clamp(40px, 5.5vw, 56px)` | `text-display` | 700, leading 1.1, −0.03em |
+| h1      | `clamp(32px, 4vw, 40px)`   | `text-h1`      | 700, leading 1.1, −0.03em |
+| h2      | 32px                       | `text-h2`      | 700, leading 1.2, −0.015em |
+| h3      | 24px                       | `text-h3`      | 700, leading 1.2, −0.015em |
+| h4      | 20px                       | `text-h4`      | 700, leading 1.2 |
+| body-lg | 18px                       | `text-body-lg` | 400, leading 1.6 |
+| body    | 16px                       | `text-body`    | 400, leading 1.5 |
+| sm      | 14px                       | `text-sm`      | 400–600 |
+| xs      | 12px                       | `text-xs`      | Mono meta (dates, counts) |
+
+- Off-scale component sizes (13, 15, 17, 19, 22px) use arbitrary values such as `text-[15px]`, as in the component specs.
+- Weights: `font-normal` 400, `font-medium` 500, `font-semibold` 600, `font-bold` 700, `font-extrabold` 800.
+- Line heights: `leading-tight` 1.05, `leading-snug` 1.2, `leading-normal` 1.5, `leading-relaxed` 1.7.
+- Tracking: `tracking-tight` −0.03em, `tracking-snug` −0.015em, `tracking-normal` 0, `tracking-wide` 0.06em (eyebrows).
+- Base rules: `body` uses `bg-page`, `text-ink-700`, 16px, leading 1.5 and antialiasing. Headings use `text-wrap: balance`; paragraphs use `text-wrap: pretty`.
 
 ### Spacing and layout
 
-- The design's spacing scale (8px base): 4 (hairline offsets only), 8, 16, 24, 32, 40, 48, 64, 80, 96px.
-- Tailwind v4's spacing unit stays at its default 4px, so the design's steps map to `1` (4px), `2` (8px), `4` (16px), `6` (24px), `8` (32px), `10` (40px), `12` (48px), `16` (64px), `20` (80px), `24` (96px). Use only these steps.
-- Container max 1200px; gutter and bento gap 24px. Borders are 1px.
+8px grid. Tailwind's default spacing unit (4px) already matches, so use only these steps:
+
+| Design token | px  | Tailwind step |
+| ------------ | --- | ------------- |
+| space-half   | 4   | `1` (hairline offsets only) |
+| space-1      | 8   | `2` |
+| space-2      | 16  | `4` |
+| space-3      | 24  | `6` |
+| space-4      | 32  | `8` |
+| space-5      | 40  | `10` |
+| space-6      | 48  | `12` |
+| space-8      | 64  | `16` |
+| space-10     | 80  | `20` |
+| space-12     | 96  | `24` |
+
+| Layout value     | Value                        | Class |
+| ---------------- | ---------------------------- | ----- |
+| Container max    | 1200px                       | `max-w-container` |
+| Gutter           | 24px                         | `px-6` |
+| Card / bento gap | 24px                         | `gap-6` |
+| Section spacing  | `clamp(64px, 8vw, 112px)`    | `py-section` (the middle value is **TBD**; 8vw until decided) |
 
 ### Radius
 
-sm 8px, md 12px, lg 16px, xl 24px, 2xl 32px, pill 999px.
+| Token | px  | Class          | Used for |
+| ----- | --- | -------------- | -------- |
+| sm    | 8   | `rounded-sm`   | Rarely used |
+| md    | 12  | `rounded-md`   | Buttons, inputs, icon buttons, nav links, skill tiles |
+| lg    | 16  | `rounded-lg`   | Media, thumbnails, the newsletter field |
+| xl    | 24  | `rounded-xl`   | Cards, nav bar, carousel, mobile menu |
+| 2xl   | 32  | `rounded-2xl`  | Hero and section containers |
+| pill  | 999 | `rounded-full` | Badges, filter pills, eyebrows, carousel dots |
 
-| Radius | Used for         |
-| ------ | ---------------- |
-| md     | Controls (inputs, buttons that aren't pills) |
-| lg     | Media            |
-| xl     | Cards            |
-| 2xl    | Hero containers  |
-| pill   | Chips, filter pills, the nav |
+The one exception is the newsletter submit button (`rounded-[10px]`). Borders are 1px everywhere; the timeline node uses 2px.
 
-### Shadows
+### Shadows and effects
 
-Shadows are tinted with navy and steel, never pure black.
+Shadows are tinted with navy and slate, never pure black.
 
-| Token   | Value |
-| ------- | ----- |
-| xs      | `0 1px 2px rgba(28,34,51,.05)` |
-| sm      | `0 1px 2px rgba(28,34,51,.04), 0 4px 12px rgba(28,34,51,.05)` |
-| md      | `0 12px 32px -12px rgba(52,71,106,.22), 0 2px 6px rgba(28,34,51,.04)` |
-| lg      | `0 24px 56px -20px rgba(52,71,106,.28), 0 4px 12px rgba(28,34,51,.05)` |
-| blue    | `0 8px 20px -8px rgba(62,91,169,.55)`: glow under primary buttons |
-| focus   | `0 0 0 4px rgba(171,190,237,.55)`: periwinkle-300 halo at 55% |
+| Token        | Value | Class |
+| ------------ | ----- | ----- |
+| xs           | `0 1px 2px rgba(28,34,51,.05)` | `shadow-xs` |
+| sm           | `0 1px 2px rgba(28,34,51,.04), 0 4px 12px rgba(28,34,51,.05)` | `shadow-sm` |
+| md           | `0 12px 32px -12px rgba(52,71,106,.22), 0 2px 6px rgba(28,34,51,.04)` | `shadow-md` |
+| lg           | `0 24px 56px -20px rgba(52,71,106,.28), 0 4px 12px rgba(28,34,51,.05)` | `shadow-lg` |
+| primary glow | `0 8px 20px -8px rgba(62,91,169,.55)` | `shadow-primary` |
+| focus        | `0 0 0 4px rgba(171,190,237,.55)` | `shadow-focus` |
 
-Overlay scrim (behind dialogs and sheets): `rgba(28,34,51,.5)`, navy at 50%.
+| Effect        | Value | Class |
+| ------------- | ----- | ----- |
+| Hero gradient | `linear-gradient(160deg, #EDE8D0 0%, #F7F8FC 48%, #DBD1ED 100%)` | `bg-hero` |
+| Dark gradient | `linear-gradient(160deg, #34476A 0%, #1C2233 65%)` | `bg-dark` |
+| Overlay scrim | `rgba(28,34,51,.5)` | `bg-scrim` |
+| Glass blur    | 16px | `backdrop-blur-glass` |
 
-### Gradients
-
-- **hero:** `linear-gradient(160deg, cream-200 0%, cloud-50 48%, lavender-200 100%)`: warm cream through the cool page colour into lavender.
-- **dark:** `linear-gradient(160deg, steel-800 0%, navy-900 65%)`: dark headers, the footer and dark bands.
+No other gradients are used. Z-index scale: **TBD** (only the mobile menu sets one, `z-20`).
 
 ### Motion
 
-- Easing: ease-out `cubic-bezier(.22,1,.36,1)`, spring `cubic-bezier(.34,1.56,.64,1)`.
-- Durations: fast 150ms, base 240ms, slow 450ms.
-- All animations turn off under `prefers-reduced-motion`.
+| Token       | Value                         | Class |
+| ----------- | ----------------------------- | ----- |
+| dur-fast    | 150ms                         | `duration-fast` |
+| dur-base    | 240ms                         | `duration-base` |
+| dur-slow    | 450ms                         | `duration-slow` |
+| ease-out    | `cubic-bezier(.22,1,.36,1)`   | `ease-out-soft` |
+| ease-spring | `cubic-bezier(.34,1.56,.64,1)`| `ease-spring` (defined but unused; avoid bounce) |
+
+| Interaction      | Spec |
+| ---------------- | ---- |
+| Page enter       | `animate-fade-up`: opacity 0 → 1, translateY 12px → 0, 450ms |
+| Button hover     | translateY −1px, background shift (fast), primary glow (base) |
+| Button press     | scale .98 (fast) |
+| Arrow nudge      | translateX 3px (base) |
+| Card hover       | translateY −4px + `shadow-md` (base) |
+| Thumbnail hover  | scale 1.05 (slow) |
+| Skill tile hover | translateY −2px + `shadow-sm` |
+| Carousel slide   | translateX (slow); autoplay every 6000ms, paused on hover and focus |
+| Mobile menu open | `animate-fade-up` |
+| Stagger, modal, toast, skeleton | **TBD** |
+
+All animation and transitions turn off under `prefers-reduced-motion`, and carousel autoplay stops.
 
 ### Breakpoints
 
-TBD. The current design has no fixed breakpoints; it uses fluid `clamp()` type and auto-fit grids. Decide whether to keep Tailwind's defaults (sm 640, md 768, lg 1024, xl 1280) or custom values.
+The system is fluid: `clamp()` type and auto-fit grids instead of fixed breakpoints.
+
+| Name                      | Value   | Status |
+| ------------------------- | ------- | ------ |
+| `nav`                     | 801px   | Defined: SiteNav links show at `nav:flex` (collapsed at 800px and below) |
+| Mobile / tablet / desktop |         | **TBD** (Tailwind's defaults stay available) |
 
 ### Dark mode
 
-TBD. The palette has no dark-theme values yet.
+**TBD.** The design defines no dark theme. The scaffold's `.dark` variant stays unused until it does.
+
+### Tailwind v4 theme
+
+The design ships a `tailwind.config.js`. This project uses Tailwind v4, where the theme lives in CSS (`client/src/index.css`), so the config translates to the block below. shadcn's variables (`--background`, `--primary` and so on, set in `:root`) are mapped to design tokens in the next section.
+
+```css
+@import 'tailwindcss';
+@import 'tw-animate-css';
+@import 'shadcn/tailwind.css';
+@import '@fontsource-variable/plus-jakarta-sans';
+@import '@fontsource-variable/geist-mono';
+
+@theme {
+  /* Scales */
+  --color-primary-50: #eef1fa;
+  --color-primary-100: #e1e7f7;
+  --color-primary-200: #c7d2f1;
+  --color-primary-400: #3e5ba9;
+  --color-primary-500: #334c93;
+  --color-primary-700: #2c4280;
+
+  --color-lavender: #dbd1ed;
+  --color-lavender-50: #f8f6fc;
+  --color-lavender-100: #f0ecf8;
+  --color-lavender-200: #e6dff3;
+  --color-lavender-300: #dbd1ed;
+
+  --color-accent-50: #f4f6fa;
+  --color-accent-100: #e8edf7;
+  --color-accent-200: #d7e0f6;
+  --color-accent-300: #c2d0f2;
+  --color-accent-400: #abbeed;
+  --color-accent-600: #526a91;
+  --color-accent-800: #34476a;
+  --color-accent-900: #1c2233;
+
+  --color-ink-50: #f7f8fc;
+  --color-ink-100: #eceef4;
+  --color-ink-200: #dfe2eb;
+  --color-ink-300: #b7bbcb;
+  --color-ink-400: #8a90a5;
+  --color-ink-500: #626982;
+  --color-ink-700: #3d4560;
+  --color-ink-800: #2a3145;
+  --color-ink-900: #1c2233;
+
+  --color-cream: #ede8d0;
+  --color-cream-50: #f7f5ea;
+  --color-cream-100: #f2eedc;
+
+  /* Named colours */
+  --color-periwinkle: #abbeed;
+  --color-slate-blue: #526a91;
+  --color-navy: #1c2233;
+  --color-cloud: #f7f8fc;
+
+  /* Status */
+  --color-success: #2f7d5b;
+  --color-warning: #a97a1f;
+  --color-error: #c2465c;
+
+  /* Semantic surfaces, borders, actions */
+  --color-page: #f7f8fc;
+  --color-wash: #f7f5ea;
+  --color-tint: #f8f6fc;
+  --color-inverse: #1c2233;
+  --color-subtle: #eceef4;
+  --color-default: #dfe2eb;
+  --color-action: #3e5ba9;
+  --color-action-hover: #334c93;
+  --color-on-action: #ffffff;
+  --color-focus: #abbeed;
+  --color-scrim: rgb(28 34 51 / 0.5);
+
+  /* Fonts */
+  --font-sans: 'Plus Jakarta Sans Variable', system-ui, sans-serif;
+  --font-display: 'Plus Jakarta Sans Variable', system-ui, sans-serif;
+  --font-heading: var(--font-display);
+  --font-mono: 'Geist Mono Variable', ui-monospace, monospace;
+
+  /* Type scale */
+  --text-hero: clamp(64px, 11vw, 136px);
+  --text-display: clamp(40px, 5.5vw, 56px);
+  --text-h1: clamp(32px, 4vw, 40px);
+  --text-h2: 32px;
+  --text-h3: 24px;
+  --text-h4: 20px;
+  --text-body-lg: 18px;
+  --text-body-lg--line-height: 1.6;
+  --text-body: 16px;
+  --text-body--line-height: 1.5;
+  --text-sm: 14px;
+  --text-xs: 12px;
+
+  --leading-tight: 1.05;
+  --leading-snug: 1.2;
+  --leading-normal: 1.5;
+  --leading-relaxed: 1.7;
+
+  --tracking-tight: -0.03em;
+  --tracking-snug: -0.015em;
+  --tracking-normal: 0;
+  --tracking-wide: 0.06em;
+
+  /* Layout */
+  --container-container: 1200px; /* max-w-container */
+  --spacing-section: clamp(64px, 8vw, 112px); /* py-section */
+  --breakpoint-nav: 801px;
+
+  /* Radius: fixed px values, replacing shadcn's calc(var(--radius) * n) */
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-xl: 24px;
+  --radius-2xl: 32px;
+
+  /* Shadows and blur */
+  --shadow-xs: 0 1px 2px rgba(28, 34, 51, 0.05);
+  --shadow-sm: 0 1px 2px rgba(28, 34, 51, 0.04), 0 4px 12px rgba(28, 34, 51, 0.05);
+  --shadow-md: 0 12px 32px -12px rgba(52, 71, 106, 0.22), 0 2px 6px rgba(28, 34, 51, 0.04);
+  --shadow-lg: 0 24px 56px -20px rgba(52, 71, 106, 0.28), 0 4px 12px rgba(28, 34, 51, 0.05);
+  --shadow-primary: 0 8px 20px -8px rgba(62, 91, 169, 0.55);
+  --shadow-focus: 0 0 0 4px rgba(171, 190, 237, 0.55);
+  --blur-glass: 16px;
+
+  /* Motion */
+  --ease-out-soft: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --animate-fade-up: fade-up 450ms cubic-bezier(0.22, 1, 0.36, 1) both;
+
+  @keyframes fade-up {
+    from { opacity: 0; transform: translateY(12px); }
+    to { opacity: 1; transform: none; }
+  }
+}
+
+/* v4 has no theme namespace for background images or named durations */
+@utility bg-hero { background-image: linear-gradient(160deg, #ede8d0 0%, #f7f8fc 48%, #dbd1ed 100%); }
+@utility bg-dark { background-image: linear-gradient(160deg, #34476a 0%, #1c2233 65%); }
+@utility duration-fast { transition-duration: 150ms; }
+@utility duration-base { transition-duration: 240ms; }
+@utility duration-slow { transition-duration: 450ms; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}
+```
+
+Notes:
+
+- `rounded-full` is Tailwind's default (calc(infinity * 1px)), which looks the same as the design's 999px, so it isn't overridden.
+- `--color-primary` itself (the DEFAULT, `bg-primary`) is shadcn's, mapped to primary-400 below. Same for `--color-card`, `--color-border` and so on.
+- Check the exact Fontsource family names when installing; the names above are Fontsource's usual pattern.
+
+### Mapping to shadcn
+
+The shadcn variables in `:root` take design values, so shadcn primitives match the design without per-component overrides. shadcn uses `accent` as a hover surface (ghost buttons, menu highlights), not a text colour, so it gets the design's ghost hover colour; the accent **scale** (`accent-600` and so on) is separate.
+
+| shadcn variable          | Design token | Matches design |
+| ------------------------ | ------------ | -------------- |
+| `background`             | ink-50 `#F7F8FC` | page background |
+| `foreground`             | ink-900      | strong text |
+| `card` / `popover`       | white        | cards |
+| `card-foreground` / `popover-foreground` | ink-900 | |
+| `primary`                | primary-400  | Button primary |
+| `primary-foreground`     | white        | |
+| `secondary`              | lavender-100 | Button soft |
+| `secondary-foreground`   | accent-800   | |
+| `accent`                 | lavender-50  | Button ghost hover |
+| `accent-foreground`      | ink-900      | |
+| `muted`                  | ink-100      | |
+| `muted-foreground`       | ink-500      | muted text |
+| `destructive`            | error        | |
+| `border` / `input`       | ink-200      | `border-default` |
+| `ring`                   | primary-400  | focus outline |
 
 ## Accessibility
 
-Contrast ratios (WCAG 2.x) of the palette's main pairs:
+### Contrast
 
-| Pair                                   | Ratio  | Verdict                                   |
-| -------------------------------------- | ------ | ----------------------------------------- |
-| white on periwinkle-600 (primary button) | 6.41 | AA                                        |
-| white on blue-500 (primary hover)      | 8.09   | AAA                                       |
-| ink-900 on periwinkle-600              | 2.47   | **Fails**: never use dark text on primary |
-| ink-900 on cloud-50                    | 14.92  | AAA                                       |
-| ink-700 (body) on cloud-50             | 8.92   | AAA                                       |
-| ink-500 (muted) on white / cloud-50    | 5.44 / 5.12 | AA                                   |
-| ink-500 on cream-100 / sky-100         | 4.67 / 4.68 | AA, barely: don't go lighter          |
-| ink-400 on white                       | 3.18   | **Fails** for text: disabled and decorative only |
-| slate-600 (accent) on white / cream-100 | 5.48 / 4.71 | AA                                   |
-| blue-700 (link) on white               | 9.55   | AAA                                       |
-| ink-900 on lavender-200 / periwinkle-300 | 10.83 / 8.54 | AAA                                 |
-| white on navy-900 / steel-800          | 15.84 / 9.31 | AAA                                 |
-| periwinkle-300 on navy-900             | 8.54   | AAA                                       |
-| green-600 / red-600 on white           | 4.99 / 4.86 | AA                                   |
-| amber-600 on white                     | 3.82   | Large text and icons only                 |
-| periwinkle-300 on white (focus halo)   | 1.86   | **Below 3:1** on its own                  |
+Ratios (WCAG 2.x) for the pairs the components use:
 
-Rules that follow:
+| Pair | Ratio | Verdict |
+| ---- | ----- | ------- |
+| white on primary-400 (primary button) | 6.41 | AA |
+| white on primary-500 (primary hover) | 8.09 | AAA |
+| ink-900 on primary-400 | 2.47 | **Fails**: never dark text on primary |
+| white on accent-800 (dark button) / accent-900 | 9.31 / 15.84 | AAA |
+| accent-800 on lavender-100 (soft button, sky badge, eyebrow) | 8.01 | AAA |
+| accent-800 on lavender-200 (soft hover) | 7.19 | AAA |
+| primary-700 on primary-100 (blue badge) | 7.72 | AAA |
+| accent-800 on accent-100 (steel badge) | 7.93 | AAA |
+| white on accent-600 (active pill, subscribed) | 5.48 | AA |
+| accent-600 on white (accent text, location) | 5.48 | AA |
+| accent-600 on the lavender-200 band (accent phrase) | 4.23 | AA for large text only: fine for headings, never body text |
+| lavender-300 on accent-900 / accent-800 (inverse accent) | 10.83 / 6.36 | AA+ |
+| ink-900 on cloud | 14.92 | AAA |
+| ink-700 on white / cloud (body) | 9.47 / 8.92 | AAA |
+| ink-500 on white / cloud (muted) | 5.44 / 5.12 | AA |
+| ink-500 on lavender-100 / cream-100 | 4.68 / 4.67 | AA, barely: go no lighter |
+| primary-700 on white (links, "Read story") | 9.55 | AAA |
+| white/70–82 on the dark gradient (accent-800 end) | 5.54–6.89 | AA |
+| ink-400 on white | 3.18 | **Fails** for text: decorative icons only |
+| amber-600 (warning) on white | 3.82 | Large text and icons only |
+| periwinkle focus halo on white | 1.86 | **Below 3:1** on its own |
 
-- Text passes WCAG AA contrast on every surface.
-- **Primary buttons use white text** on periwinkle (`primary-foreground` = white). Dark text on primary fails.
-- Muted text is ink-500 at the lightest. ink-400 and lighter are never used for readable text, including placeholders.
-- Warning text uses amber-600 only at 18px+ or bold 14px+; otherwise pair the amber icon with ink-900 text.
-- **Focus:** the design's 4px periwinkle-300 halo alone is too faint on light surfaces (1.86:1, below the 3:1 non-text minimum). Every focusable element shows a 2px periwinkle-600 outline (6.41:1) with the halo around it. On dark surfaces the halo alone is fine (8.54:1 on navy).
-- Every interactive element has a visible focus ring.
-- Icon buttons have accessible labels.
-- Status is never shown by colour alone: badges carry a label (Draft / Published).
-- Images use the alt text stored in Media.
+### Focus
+
+**Deviation.** The design removes outlines and relies on the `shadow-focus` halo alone. On light surfaces that halo is 1.86:1, below the 3:1 minimum for non-text contrast, so every focusable element gets a 2px `primary-400` outline with a 2px offset (6.41:1) **plus** the halo:
+
+```
+focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-400 focus-visible:shadow-focus
+```
+
+On dark surfaces the outline is `lavender-300`.
+
+### Rules by area
+
+| Area            | Rule |
+| --------------- | ---- |
+| Text contrast   | AA on every surface (table above). Muted text is ink-500 at the lightest; ink-400 is never text, including placeholders and read times. |
+| Primary actions | White text on primary. |
+| Reduced motion  | `prefers-reduced-motion` turns off all animation and transitions and stops carousel autoplay. |
+| Icon buttons    | `aria-label` + `title` from the required `label` prop. |
+| Icons           | `aria-hidden="true"`. |
+| Filter pills    | `aria-pressed`, and the group is wrapped in `role="group"` with an `aria-label`. |
+| Inputs          | Wrapped in `<label>`. Hint and error text are linked with `aria-describedby`; errors set `aria-invalid`. |
+| Newsletter      | `type="email"`. A visible label, or `aria-label` when the label is hidden. Success is announced with `aria-live="polite"`. |
+| Clickable cards | The title is a real `<a href>` stretched over the card, so cards work by keyboard and screen reader; focus shows the hover lift. |
+| Carousel        | `aria-roledescription="carousel"`, dots with `aria-label="Slide n"` and `aria-current` on the active one, arrow-key navigation, autoplay paused on hover and focus. A visible pause control is **TBD**. |
+| Nav             | `<nav>` landmark, real `href`s, `aria-current="page"` on the active link, `aria-expanded` / `aria-controls` on the menu button, Esc closes the menu. |
+| Images          | Alt text from `Media.altText`. Card images that repeat the title use `alt=""`. |
+| Status          | Never by colour alone: badges carry a label (Draft / Published). |
+| Touch targets   | Controls are 40–56px. Raising sm buttons and filter pills to 44px on touch screens is **TBD**. |
+| Headings        | One `h1` per page. Section titles default to `h2`, cards use `h3`. |
+| Skip link       | **TBD**. |

@@ -35,7 +35,7 @@ Then read the docs for the feature's area, using the Project Docs list in `CLAUD
 
 | Feature touches                         | Also read                                           |
 | --------------------------------------- | --------------------------------------------------- |
-| Pages or components                     | `docs/ui.md`                                        |
+| Pages or components                     | `docs/ui.md`, plus the `vercel-react-best-practices` skill ("This project" section) for code splitting and data loading |
 | The admin area                          | `docs/admin.md`                                     |
 | Login, sessions, cookies, admin routes  | `docs/auth.md`                                      |
 | Request input or forms                  | `docs/errors-and-validation.md`                     |

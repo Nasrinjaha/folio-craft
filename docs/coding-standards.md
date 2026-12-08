@@ -116,6 +116,31 @@ In a `catch`, the error is `unknown`; narrow it (`error instanceof Error`) befor
 
 Types used by both client and server are defined once in `/shared` and imported from `@my-portfolio/shared`. Never copy a type into `client` or `server`. Request types are inferred from the Zod schemas in `shared/src/validators` with `z.infer` (see [architecture.md](architecture.md#shared)).
 
+## React performance
+
+Client React code follows the **`vercel-react-best-practices`** skill (`.claude/skills/vercel-react-best-practices/`): 70 rules from Vercel Engineering in 8 categories, ranked by impact. Each rule file in its `rules/` folder has a wrong and a right example. The skill's "This project" section says which rules apply here; the short version:
+
+- **Applies:** waterfalls (`async-`), bundle size (`bundle-`), client fetching (`client-`), re-renders (`rerender-`), rendering (`rendering-`), JavaScript (`js-`) and advanced patterns (`advanced-`).
+- **Doesn't apply:** Next.js-only rules: React Server Components, server actions, `React.cache`, `after()`, hydration. Code examples that import from `next/*` are translated to plain React + Vite (for example `next/dynamic` → `React.lazy` + `<Suspense>`).
+- **No new libraries from a rule.** SWR, `better-all` and `lru-cache` are not dependencies. Adding one is a planning decision, not a side effect of following a rule.
+- **Effort.** CRITICAL and HIGH rules apply to all new code. Lower-impact rules apply to new code and to code you're already changing; don't refactor working code for them unprompted.
+
+The rules that matter most day to day:
+
+| Rule | In this project |
+| --- | --- |
+| `async-parallel` | Independent requests or Prisma queries run together with `Promise.all`, never one `await` after another. |
+| `bundle-dynamic-imports`, `bundle-conditional` | Heavy or rarely used UI (the admin area, the post editor, the media dropzone) is loaded with `React.lazy` + `<Suspense>`. Public pages never import admin code (see [admin.md](admin.md)). |
+| `bundle-barrel-imports` | No `index.ts` files in `client/src` that re-export a folder. Import each component from its own file. `@my-portfolio/shared` keeps its one entry point. |
+| `rerender-derived-state-no-effect` | Compute values from props and state during render; don't copy them into state with `useEffect`. |
+| `rerender-move-effect-to-event` | Logic that responds to a user action goes in the event handler, not an effect. |
+| `rerender-no-inline-components` | Never define a component inside another component. |
+| `rerender-functional-setstate` | Use `setX((prev) => …)` when the new value depends on the old one. |
+| `rendering-conditional-render` | Use a ternary, not `&&`, when the left side can be `0` or `''`. |
+| `server-no-shared-module-state` | On the Express server too: never keep request or user data in module-level variables. |
+
+On a conflict between a rule and another doc, the other doc wins; say so in the plan or review.
+
 ## What the tooling enforces today
 
 | Rule                                        | Enforced by                                        |
@@ -130,5 +155,6 @@ Types used by both client and server are defined once in `/shared` and imported 
 | Function declarations, explicit return types | Not enforced yet                                  |
 | `async`/`await` over `.then`, no floating promises | Not enforced yet                            |
 | No throwing strings                         | Not enforced yet                                   |
+| React performance rules                     | Not enforced; checked in review with the `vercel-react-best-practices` skill. (React Hooks lint covers hook rules and effect dependencies.) |
 
 Rules marked "not enforced yet" are followed by hand and checked in review.
