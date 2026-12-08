@@ -1,16 +1,10 @@
 // Public profile: the owner's public fields and ordered profile lists.
-import type { MediaImage, PublicProfile } from '@my-portfolio/shared';
+import type { PublicProfile } from '@my-portfolio/shared';
 
 import type { Prisma } from '../generated/prisma/client.js';
 import { AppError } from '../lib/app-error.js';
 import { prisma } from '../lib/prisma.js';
-
-const mediaImageSelect = {
-  secureUrl: true,
-  width: true,
-  height: true,
-  altText: true,
-} satisfies Prisma.MediaSelect;
+import { mediaImageSelect, toMediaImage } from './media-select.js';
 
 // An explicit allow-list. Login fields (passwordHash, failedLoginCount, lockedUntil) and
 // sessions are never named here, so they can't reach the response even if the schema grows.
@@ -72,17 +66,6 @@ const publicProfileSelect = {
 } satisfies Prisma.SiteOwnerSelect;
 
 type ProfileRow = Prisma.SiteOwnerGetPayload<{ select: typeof publicProfileSelect }>;
-type MediaRow = Prisma.MediaGetPayload<{ select: typeof mediaImageSelect }>;
-
-function toMediaImage(media: MediaRow | null): MediaImage | null {
-  if (!media) return null;
-  return {
-    secureUrl: media.secureUrl,
-    width: media.width,
-    height: media.height,
-    altText: media.altText,
-  };
-}
 
 // Builds the response field by field, so a new column can't appear without a code change.
 function toPublicProfile(row: ProfileRow): PublicProfile {

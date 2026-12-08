@@ -1,5 +1,6 @@
 // Test database helpers: empty every app table, and seed a profile whose rows are
 // inserted out of display order, so the tests prove the API sorts them.
+import type { Prisma } from '../../src/generated/prisma/client.js';
 import { prisma } from '../../src/lib/prisma.js';
 
 const APP_TABLES = [
@@ -185,4 +186,180 @@ export async function seedProfile({ sparse = false }: SeedOptions = {}): Promise
 
 export async function disconnectDb(): Promise<void> {
   await prisma.$disconnect();
+}
+
+export interface SeededPosts {
+  /** Published slugs, in the order the list should return them (newest first). */
+  publishedNewestFirst: string[];
+  draftBlogSlug: string;
+  draftJournalSlug: string;
+  /** Published blog post with blocks inserted out of position order. */
+  postWithBlocksSlug: string;
+  journalSlug: string;
+}
+
+/**
+ * Categories: Engineering, Design (BLOG); Travel, Stories (JOURNAL; Stories has no posts).
+ * Posts are created in id order a, b, c, d, e, drafts, journal. b and c share a date, so
+ * c (higher id) must come first. The blog draft is featured, in Engineering and has the
+ * newest date, so it would top every list if drafts leaked.
+ */
+export async function seedPosts(): Promise<SeededPosts> {
+  const owner = await prisma.siteOwner.create({
+    data: {
+      name: 'Post Owner',
+      initials: 'PO',
+      role: 'Writer',
+      tagline: 'Writing things',
+      intro: 'I write.',
+      email: 'writer@example.com',
+      passwordHash: '$argon2id$v=19$m=19456,t=2,p=1$c2FsdHNhbHQ$aGFzaGhhc2g',
+    },
+  });
+  const ownerId = owner.id;
+
+  const [cover, inlineImage] = await Promise.all([
+    prisma.media.create({
+      data: {
+        cloudinaryPublicId: 'portfolio/cover',
+        secureUrl: 'https://res.cloudinary.com/demo/image/upload/cover.webp',
+        width: 2100,
+        height: 900,
+        format: 'webp',
+        bytes: 150_000,
+        altText: 'Desk with a laptop',
+      },
+    }),
+    prisma.media.create({
+      data: {
+        cloudinaryPublicId: 'portfolio/inline',
+        secureUrl: 'https://res.cloudinary.com/demo/image/upload/inline.webp',
+        width: 1200,
+        height: 800,
+        format: 'webp',
+        bytes: 80_000,
+        altText: 'A diagram',
+      },
+    }),
+  ]);
+
+  const engineering = await prisma.category.create({
+    data: { name: 'Engineering', section: 'BLOG' },
+  });
+  const design = await prisma.category.create({ data: { name: 'Design', section: 'BLOG' } });
+  const travel = await prisma.category.create({ data: { name: 'Travel', section: 'JOURNAL' } });
+  await prisma.category.create({ data: { name: 'Stories', section: 'JOURNAL' } });
+
+  const base = { ownerId, excerpt: 'An excerpt.', readTimeMin: 5 };
+  const day = (iso: string): Date => new Date(`${iso}T00:00:00Z`);
+
+  // Created one by one so ids follow this order.
+  const posts: Prisma.PostUncheckedCreateInput[] = [
+    {
+      ...base,
+      slug: 'blog-a',
+      title: 'Blog A',
+      postType: 'BLOG',
+      status: 'PUBLISHED',
+      publishedAt: day('2026-11-01'),
+      isFeatured: true,
+      categoryId: engineering.id,
+      coverMediaId: cover.id,
+    },
+    {
+      ...base,
+      slug: 'blog-b',
+      title: 'Blog B',
+      postType: 'BLOG',
+      status: 'PUBLISHED',
+      publishedAt: day('2026-11-10'),
+      categoryId: design.id,
+    },
+    {
+      ...base,
+      slug: 'blog-c',
+      title: 'Blog C',
+      postType: 'BLOG',
+      status: 'PUBLISHED',
+      publishedAt: day('2026-11-10'),
+      categoryId: engineering.id,
+    },
+    {
+      ...base,
+      slug: 'blog-d',
+      title: 'Blog D',
+      postType: 'BLOG',
+      status: 'PUBLISHED',
+      publishedAt: day('2026-10-01'),
+      categoryId: engineering.id,
+    },
+    {
+      ...base,
+      slug: 'blog-e',
+      title: 'Blog E',
+      postType: 'BLOG',
+      status: 'PUBLISHED',
+      publishedAt: day('2026-08-01'),
+      categoryId: design.id,
+    },
+    {
+      ...base,
+      slug: 'blog-draft',
+      title: 'Blog Draft',
+      postType: 'BLOG',
+      status: 'DRAFT',
+      publishedAt: day('2026-12-01'),
+      isFeatured: true,
+      categoryId: engineering.id,
+    },
+    {
+      ...base,
+      slug: 'journal-a',
+      title: 'Journal A',
+      postType: 'JOURNAL',
+      status: 'PUBLISHED',
+      publishedAt: day('2026-09-01'),
+      location: 'Kyoto, Japan',
+      categoryId: travel.id,
+    },
+    {
+      ...base,
+      slug: 'journal-draft',
+      title: 'Journal Draft',
+      postType: 'JOURNAL',
+      status: 'DRAFT',
+      publishedAt: null,
+      categoryId: travel.id,
+    },
+  ];
+
+  const created: Record<string, number> = {};
+  for (const data of posts) {
+    const post = await prisma.post.create({ data, select: { id: true, slug: true } });
+    created[post.slug] = post.id;
+  }
+
+  // Inserted out of position order: 2, 0, 1, 3.
+  await prisma.postBlock.createMany({
+    data: [
+      {
+        postId: created['blog-a']!,
+        position: 2,
+        blockType: 'IMAGE',
+        mediaId: inlineImage.id,
+        content: 'A caption',
+      },
+      { postId: created['blog-a']!, position: 0, blockType: 'P', content: 'Intro paragraph.' },
+      { postId: created['blog-a']!, position: 1, blockType: 'H2', content: 'A heading' },
+      { postId: created['blog-a']!, position: 3, blockType: 'PRE', content: 'const x = 1;' },
+    ],
+  });
+
+  return {
+    publishedNewestFirst: ['blog-c', 'blog-b', 'blog-a', 'blog-d', 'journal-a', 'blog-e'],
+    draftBlogSlug: 'blog-draft',
+    draftJournalSlug: 'journal-draft',
+    postWithBlocksSlug: 'blog-a',
+    journalSlug: 'journal-a',
+  };
 }
