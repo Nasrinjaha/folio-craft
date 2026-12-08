@@ -188,6 +188,23 @@ export async function disconnectDb(): Promise<void> {
   await prisma.$disconnect();
 }
 
+/** A minimal site owner with only the required fields. Returns its id. */
+export async function seedOwner(): Promise<number> {
+  const owner = await prisma.siteOwner.create({
+    data: {
+      name: 'Post Owner',
+      initials: 'PO',
+      role: 'Writer',
+      tagline: 'Writing things',
+      intro: 'I write.',
+      email: 'writer@example.com',
+      passwordHash: '$argon2id$v=19$m=19456,t=2,p=1$c2FsdHNhbHQ$aGFzaGhhc2g',
+    },
+    select: { id: true },
+  });
+  return owner.id;
+}
+
 export interface SeededPosts {
   /** Published slugs, in the order the list should return them (newest first). */
   publishedNewestFirst: string[];
@@ -205,18 +222,7 @@ export interface SeededPosts {
  * newest date, so it would top every list if drafts leaked.
  */
 export async function seedPosts(): Promise<SeededPosts> {
-  const owner = await prisma.siteOwner.create({
-    data: {
-      name: 'Post Owner',
-      initials: 'PO',
-      role: 'Writer',
-      tagline: 'Writing things',
-      intro: 'I write.',
-      email: 'writer@example.com',
-      passwordHash: '$argon2id$v=19$m=19456,t=2,p=1$c2FsdHNhbHQ$aGFzaGhhc2g',
-    },
-  });
-  const ownerId = owner.id;
+  const ownerId = await seedOwner();
 
   const [cover, inlineImage] = await Promise.all([
     prisma.media.create({

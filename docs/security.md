@@ -61,9 +61,16 @@ Rate limits stop brute force and abuse. They are applied per IP.
 | `POST /api/v1/admin/auth/login`    | Password guessing                    | TBD   |
 | `POST /api/v1/admin/auth/refresh`  | Token guessing                       | TBD   |
 | `PUT /api/v1/admin/auth/password`  | Guessing the current password        | TBD   |
-| `POST /api/v1/subscribers`         | Spam sign-ups                        | TBD   |
+| `POST /api/v1/subscribers`         | Spam sign-ups                        | 5 per 10 minutes |
 
 Over the limit, the API returns `429 RATE_LIMITED` with a `Retry-After` header. If the app runs behind a proxy, Express's `trust proxy` must be set so the limit uses the real client IP.
+
+How it's built:
+
+- Limiters are made with `createRateLimit({ windowMs, limit })` in `server/src/middleware/rate-limit.ts` (on `express-rate-limit`). Each route gets its own limiter and puts it first in its middleware chain, before `validate`, so invalid requests count too.
+- Over the limit, the limiter passes `AppError(429, 'RATE_LIMITED', ...)` to the central error handler, so the body has the usual error shape. It also sends the standard `RateLimit` and `RateLimit-Policy` headers (draft 8).
+- Counts are kept in memory: they reset when the server restarts and aren't shared between processes. Running several server instances would need a shared store (for example Redis).
+- `trust proxy` is **not set yet**. Set it when deploying behind the host's proxy; until then every visitor behind that proxy would share one limit.
 
 ## Escaping user-generated content
 
