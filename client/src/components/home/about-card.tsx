@@ -3,6 +3,7 @@ import type { PublicProfile } from '@my-portfolio/shared';
 import { Button } from '@/components/core/button';
 import { Icon } from '@/components/core/icon';
 import { BentoCard } from '@/components/content/bento-card';
+import { EmptyNote } from '@/components/content/empty-note';
 import { iconFor } from '@/lib/icon-registry';
 
 export interface AboutCardProps {
@@ -19,7 +20,11 @@ export function AboutCard({ profile }: AboutCardProps) {
         </Button>
       }
     >
-      <p className="text-[15px] leading-[1.6] text-ink-700">{profile.intro}</p>
+      {profile.intro ? (
+        <p className="text-[15px] leading-[1.6] text-ink-700">{profile.intro}</p>
+      ) : profile.facts.length === 0 ? (
+        <EmptyNote />
+      ) : null}
       {profile.facts.length > 0 ? (
         <dl className="grid gap-3">
           {profile.facts.map((fact) => (

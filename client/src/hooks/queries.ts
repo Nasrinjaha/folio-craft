@@ -4,8 +4,8 @@ import type { UseQueryResult } from '@tanstack/react-query';
 
 import type { ListPostsQuery, PostCard, PublicProfile } from '@my-portfolio/shared';
 
-import { apiGet } from '@/lib/api';
-import type { ApiError } from '@/lib/api';
+import { ApiError, apiGet } from '@/lib/api';
+import { normalizePosts, normalizeProfile } from '@/lib/normalize';
 
 export type PostsParams = Partial<ListPostsQuery>;
 
@@ -22,7 +22,13 @@ function toSearch(params: PostsParams): string {
 export function useProfile(): UseQueryResult<PublicProfile, ApiError> {
   return useQuery<PublicProfile, ApiError>({
     queryKey: ['profile'],
-    queryFn: ({ signal }) => apiGet<PublicProfile>('/profile', { signal }),
+    queryFn: async ({ signal }) => {
+      // Empty or unusable data is treated like a missing profile, so the page shows its
+      // "not set up yet" state instead of crashing.
+      const profile = normalizeProfile(await apiGet<unknown>('/profile', { signal }));
+      if (!profile) throw new ApiError(404, 'PROFILE_NOT_FOUND', 'Profile not found');
+      return profile;
+    },
   });
 }
 
@@ -30,6 +36,7 @@ export function useProfile(): UseQueryResult<PublicProfile, ApiError> {
 export function usePosts(params: PostsParams): UseQueryResult<PostCard[], ApiError> {
   return useQuery<PostCard[], ApiError>({
     queryKey: ['posts', params],
-    queryFn: ({ signal }) => apiGet<PostCard[]>(`/posts${toSearch(params)}`, { signal }),
+    queryFn: async ({ signal }) =>
+      normalizePosts(await apiGet<unknown>(`/posts${toSearch(params)}`, { signal })),
   });
 }

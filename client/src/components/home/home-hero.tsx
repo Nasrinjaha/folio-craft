@@ -15,6 +15,9 @@ const SOCIAL_ICONS: Record<string, LucideIcon> = {
   mail: Mail,
 };
 
+/** Shown when there's no profile (the API is down or the site isn't set up). */
+const FALLBACK_TAGLINE = 'Writing, projects and photos.';
+
 const pill =
   'inline-flex h-10 items-center gap-2 rounded-full border border-default bg-white/85 px-4 text-sm font-medium text-ink-700';
 
@@ -37,13 +40,17 @@ export function HomeHero({ profile }: HomeHeroProps) {
       <div className="flex flex-col gap-6">
         <h1 className="flex flex-col items-start gap-4">
           <span className="inline-flex items-center gap-2 rounded-full bg-white/85 py-1 pr-4 pl-1 text-sm font-semibold text-ink-900 shadow-xs">
-            <span
-              aria-hidden="true"
-              className="flex size-8 items-center justify-center rounded-full bg-primary-400 text-[13px] font-extrabold text-white"
-            >
-              {profile.initials}
-            </span>
-            Hi, I&apos;m {profile.name}
+            {profile.initials ? (
+              <span
+                aria-hidden="true"
+                className="flex size-8 items-center justify-center rounded-full bg-primary-400 text-[13px] font-extrabold text-white"
+              >
+                {profile.initials}
+              </span>
+            ) : (
+              <span aria-hidden="true" className="size-2" />
+            )}
+            {profile.name ? <>Hi, I&apos;m {profile.name}</> : 'Hi there'}
           </span>
           <span className="sr-only"> — </span>
           <span className="text-hero leading-none font-bold tracking-tight text-ink-900 lowercase">
@@ -52,8 +59,12 @@ export function HomeHero({ profile }: HomeHeroProps) {
         </h1>
 
         <div className="flex max-w-[640px] flex-col gap-2">
-          <p className="text-body-lg font-semibold text-ink-900">{profile.role}</p>
-          <p className="text-[17px] leading-[1.6] text-ink-700">{profile.tagline}</p>
+          {profile.role ? (
+            <p className="text-body-lg font-semibold text-ink-900">{profile.role}</p>
+          ) : null}
+          <p className="text-[17px] leading-[1.6] text-ink-700">
+            {profile.tagline || FALLBACK_TAGLINE}
+          </p>
         </div>
 
         <div className="flex flex-wrap gap-3">

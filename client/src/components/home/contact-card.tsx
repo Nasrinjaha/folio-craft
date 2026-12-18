@@ -10,7 +10,7 @@ export interface ContactCardProps {
 
 /** The dark "Let's work together" tile. Its text is provisional. */
 export function ContactCard({ email }: ContactCardProps) {
-  const href = safeExternalUrl(`mailto:${email}`);
+  const href = email ? safeExternalUrl(`mailto:${email}`) : null;
   return (
     <BentoCard title="Let's work together" tone="ink">
       <p className="text-[15px] leading-[1.6] text-white/82">

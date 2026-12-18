@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import type { PostCard } from '@my-portfolio/shared';
 
 import { StoryCard } from '@/components/blog/story-card';
+import { EmptyNote } from '@/components/content/empty-note';
 import { SectionTitle } from '@/components/content/section-title';
 import { formatDate, formatReadTime } from '@/lib/format';
 
@@ -23,7 +24,11 @@ export function JournalSection({ posts, children }: JournalSectionProps) {
         size="h2"
         description="Travel, daily life and stories."
       />
-      {posts ? (
+      {posts && posts.length === 0 ? (
+        <div className="rounded-xl border border-subtle bg-white p-8 shadow-sm">
+          <EmptyNote>No stories yet.</EmptyNote>
+        </div>
+      ) : posts ? (
         <ul className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,300px),1fr))] gap-6">
           {posts.map((post, i) => (
             <li key={post.id} className="flex">

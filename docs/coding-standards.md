@@ -118,6 +118,7 @@ The client fetches with **TanStack Query** (`@tanstack/react-query`).
 
 - **Requests** go through `apiGet<T>(path, { signal })` in `client/src/lib/api.ts`. It returns `data` from `{ success, data }`, and otherwise throws an `ApiError` with `status`, `code`, `message` and `details` (a network failure is `status 0`, code `NETWORK_ERROR`).
 - **Hooks** live in `client/src/hooks/queries.ts`, one per resource, with stable keys: `['profile']`, `['posts', params]`. Pages call the hooks; components get data as props.
+- **Normalising:** hooks pass responses through `client/src/lib/normalize.ts`, so empty or partial data can't crash the UI: missing lists become `[]`, broken items are dropped, and an unusable profile becomes `PROFILE_NOT_FOUND`.
 - **Defaults** (`lib/query-client.ts`): data is fresh for 5 minutes; network and 5xx errors are retried once; 4xx errors are never retried.
 - **Parallel:** a page calls all its hooks at the top, so the requests start together (`async-parallel`). Each section renders its own pending, error or empty state.
 - **Errors in the UI:** branch on `error.code` for specific messages (`PROFILE_NOT_FOUND`), and show the provisional ErrorState with `refetch` as the retry (see [ui.md](ui.md#shared-state-rules)).

@@ -1,6 +1,7 @@
 import type { ServiceItem } from '@my-portfolio/shared';
 
 import { BentoCard } from '@/components/content/bento-card';
+import { EmptyNote } from '@/components/content/empty-note';
 
 import { TileGrid } from './tile-grid';
 
@@ -11,7 +12,7 @@ export interface ServicesCardProps {
 export function ServicesCard({ services }: ServicesCardProps) {
   return (
     <BentoCard title="Services">
-      <TileGrid items={services} />
+      {services.length > 0 ? <TileGrid items={services} /> : <EmptyNote />}
     </BentoCard>
   );
 }
