@@ -35,3 +35,12 @@ export function createRateLimit({ windowMs, limit }: RateLimitOptions): RateLimi
 
 /** Newsletter sign-up: 5 requests per 10 minutes per IP. */
 export const subscribeRateLimit = createRateLimit({ windowMs: 10 * 60 * 1000, limit: 5 });
+
+/** Admin login: 10 attempts per 15 minutes per IP (password guessing; the lockout is per account). */
+export const loginRateLimit = createRateLimit({ windowMs: 15 * 60 * 1000, limit: 10 });
+
+/** Token refresh: 30 per 15 minutes per IP (token guessing). */
+export const refreshRateLimit = createRateLimit({ windowMs: 15 * 60 * 1000, limit: 30 });
+
+/** Password change: 5 per 15 minutes per IP (guessing the current password). */
+export const passwordRateLimit = createRateLimit({ windowMs: 15 * 60 * 1000, limit: 5 });

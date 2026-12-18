@@ -18,13 +18,15 @@ Security rules for the whole app. Details live in the topic docs: [auth.md](auth
 | `PORT`                  | No     | Port the API listens on                                    | Yes                      |
 | `CLIENT_URL`            | No     | The allowed CORS origin                                    | Yes                      |
 | `DATABASE_URL`          | Yes    | Postgres connection string for Prisma                      | Yes                      |
-| `JWT_SECRET`            | Yes    | Signs access tokens; at least 32 random bytes              | Not yet                  |
-| `ADMIN_PATH`            | Yes    | The secret admin route                                     | Not yet                  |
+| `JWT_SECRET`            | Yes    | Signs access tokens; at least 32 random bytes              | Yes                      |
+| `JWT_ISSUER`            | No     | `iss` claim put in and checked on every access token       | Yes                      |
+| `JWT_AUDIENCE`          | No     | `aud` claim put in and checked on every access token       | Yes                      |
+| `ADMIN_PATH`            | Yes    | The secret admin route: `/` + at least 12 of `A-Z a-z 0-9 _ -` | Yes                  |
 | `CLOUDINARY_CLOUD_NAME` | No     | Cloudinary account                                         | Not yet                  |
 | `CLOUDINARY_API_KEY`    | No     | Cloudinary key, sent with signed uploads                   | Not yet                  |
 | `CLOUDINARY_API_SECRET` | Yes    | Signs uploads and calls the Admin API; server only         | Not yet                  |
 
-The server validates its environment with Zod at startup and refuses to start if a required variable is missing or malformed (for example, `JWT_SECRET` shorter than 32 bytes). The schema is `server/src/config/env.ts`; add each new variable there as well as to `.env.example`.
+The server validates its environment with Zod at startup and refuses to start if a required variable is missing or malformed (for example, `JWT_SECRET` shorter than 32 bytes, or `JWT_SECRET` / `ADMIN_PATH` still set to the `.env.example` placeholder). The tests get fixed test-only auth values from `server/test/load-test-env.ts`. The schema is `server/src/config/env.ts`; add each new variable there as well as to `.env.example`.
 
 The test suite reads `server/.env.test` instead (template `server/.env.test.example`, gitignored like `.env`). It only needs `DATABASE_URL`, pointing at a database whose name ends in `_test`; see [coding-standards.md](coding-standards.md#testing).
 
@@ -58,9 +60,9 @@ Rate limits stop brute force and abuse. They are applied per IP.
 
 | Route                              | Why                                  | Limit |
 | ---------------------------------- | ------------------------------------ | ----- |
-| `POST /api/v1/admin/auth/login`    | Password guessing                    | TBD   |
-| `POST /api/v1/admin/auth/refresh`  | Token guessing                       | TBD   |
-| `PUT /api/v1/admin/auth/password`  | Guessing the current password        | TBD   |
+| `POST /api/v1/admin/auth/login`    | Password guessing (the account also locks after 5 failures) | 10 per 15 minutes |
+| `POST /api/v1/admin/auth/refresh`  | Token guessing                       | 30 per 15 minutes |
+| `PUT /api/v1/admin/auth/password`  | Guessing the current password        | 5 per 15 minutes |
 | `POST /api/v1/subscribers`         | Spam sign-ups                        | 5 per 10 minutes |
 
 Over the limit, the API returns `429 RATE_LIMITED` with a `Retry-After` header. If the app runs behind a proxy, Express's `trust proxy` must be set so the limit uses the real client IP.

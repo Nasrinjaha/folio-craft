@@ -332,6 +332,22 @@ Locked account: `423`.
 { "success": false, "error": { "code": "ACCOUNT_LOCKED", "message": "Too many failed attempts. Try again later." } }
 ```
 
+### Example: refresh, me, logout, password
+
+```http
+POST /api/v1/admin/auth/refresh
+Cookie: admin_refresh=…; admin_csrf=…
+X-CSRF-Token: <the admin_csrf cookie's value>
+```
+
+`200` with new access, refresh and CSRF cookies and `{ "owner": { "id": 1, "name": "..." } }`. Missing, expired, unknown or reused token: `401 INVALID_REFRESH_TOKEN`, and the auth cookies are cleared. Reuse also deletes the session.
+
+- `GET /api/v1/admin/auth/me` → `200 { "owner": { "id", "name" } }`, or `401 UNAUTHORIZED`.
+- `POST /api/v1/admin/auth/logout` (with `X-CSRF-Token`) → `200 { "loggedOut": true }`, cookies cleared.
+- `PUT /api/v1/admin/auth/password` (with `X-CSRF-Token`), body `{ "currentPassword", "newPassword" }` (`changePasswordBodySchema`): `newPassword` is 12–128 characters and differs from the current one, else `400`. A wrong current password → `401 INVALID_PASSWORD` (counts toward the lockout). Success → `200 { "passwordChanged": true }`; every other session is deleted, the current one stays.
+
+Every `/api/v1/admin` response carries `X-Robots-Tag: noindex, nofollow`. A state-changing request without a matching `X-CSRF-Token` gets `403 CSRF_INVALID`.
+
 ## Admin routes
 
 Every route needs a valid access token and the `ADMIN` role, checked by the `requireAdmin` middleware. State-changing requests also send the CSRF header. Every query is scoped to the logged-in owner.

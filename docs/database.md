@@ -67,6 +67,7 @@ erDiagram
         int         id PK
         int         owner_id FK
         varchar     token_hash UK "SHA-256 of refresh token"
+        varchar     previous_token_hash UK "nullable; rotated-away token"
         timestamptz expires_at
         timestamptz last_used_at
         varchar     ip_address
@@ -275,7 +276,7 @@ The public sign-up never sends an owner: the server fills `ownerId` with the sin
 
 ### Admin sessions
 
-**AdminSession** stores owner logins: `ownerId`, `tokenHash`, `expiresAt`, `lastUsedAt`, `ipAddress` and `userAgent`. `tokenHash` is the SHA-256 of the current refresh token; the raw token is never stored. The access token (a JWT) points to the session through its `sid` claim. Detecting reuse of a rotated-away refresh token also needs the previous hashes; how they are stored is TBD (see [auth.md](auth.md#refresh-and-logout)).
+**AdminSession** stores owner logins: `ownerId`, `tokenHash`, `expiresAt`, `lastUsedAt`, `ipAddress` and `userAgent`. `tokenHash` is the SHA-256 of the current refresh token; the raw token is never stored. The access token (a JWT) points to the session through its `sid` claim. `previousTokenHash` (nullable, unique) is the SHA-256 of the refresh token rotated away last; seeing it again means the token was reused, and the session is deleted (see [auth.md](auth.md#refresh-and-logout)). Migration `20261219120000_add_admin_session_previous_token_hash`.
 
 ### Media
 

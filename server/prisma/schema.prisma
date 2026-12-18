@@ -81,15 +81,17 @@ model SiteOwner {
 }
 
 model AdminSession {
-  id         Int      @id @default(autoincrement())
-  ownerId    Int      @map("owner_id")
-  tokenHash  String   @unique @map("token_hash")
-  expiresAt  DateTime @map("expires_at") @db.Timestamptz(6)
-  lastUsedAt DateTime @default(now()) @map("last_used_at") @db.Timestamptz(6)
-  ipAddress  String?  @map("ip_address")
-  userAgent  String?  @map("user_agent")
-  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt  DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+  id                Int      @id @default(autoincrement())
+  ownerId           Int      @map("owner_id")
+  tokenHash         String   @unique @map("token_hash")
+  /// SHA-256 of the refresh token rotated away last; seeing it again means reuse (docs/auth.md).
+  previousTokenHash String?  @unique @map("previous_token_hash")
+  expiresAt         DateTime @map("expires_at") @db.Timestamptz(6)
+  lastUsedAt        DateTime @default(now()) @map("last_used_at") @db.Timestamptz(6)
+  ipAddress         String?  @map("ip_address")
+  userAgent         String?  @map("user_agent")
+  createdAt         DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   owner SiteOwner @relation(fields: [ownerId], references: [id], onDelete: Cascade)
 
