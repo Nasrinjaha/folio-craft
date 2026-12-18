@@ -13,7 +13,7 @@ import { EmptyNote } from '@/components/content/empty-note';
 import { ErrorState } from '@/components/content/error-state';
 import { Pagination } from '@/components/content/pagination';
 import { useCategories, usePostsPage } from '@/hooks/queries';
-import { blogSearch, readBlogParams } from '@/lib/blog-params';
+import { listSearch, readListParams } from '@/lib/list-params';
 import { formatDate, formatReadTime } from '@/lib/format';
 
 const PAGE_SIZE = 12;
@@ -45,7 +45,7 @@ function EmptyPanel({ children }: { children: ReactNode }) {
 
 export default function BlogPage() {
   const [searchParams, setSearchParams] = useSearchParams();
-  const { category, page } = readBlogParams(searchParams);
+  const { category, page } = readListParams(searchParams);
   const listRef = useRef<HTMLElement>(null);
 
   // Both requests start on the first render, in parallel.
@@ -62,9 +62,9 @@ export default function BlogPage() {
   const activeName = categoryList.find((item) => sameName(category, item.name))?.name ?? category;
 
   const selectCategory = (name: string | null) => {
-    setSearchParams(blogSearch({ category: name, page: 1 }));
+    setSearchParams(listSearch({ category: name, page: 1 }));
   };
-  const hrefFor = (target: number) => `/blog${blogSearch({ category, page: target })}`;
+  const hrefFor = (target: number) => `/blog${listSearch({ category, page: target })}`;
   const scrollToList = () => listRef.current?.scrollIntoView({ block: 'start' });
 
   const postList = posts.data?.posts ?? null;
