@@ -2,8 +2,10 @@
 // UI must not crash if a response arrives empty or partial: missing lists become [], missing nullable
 // fields become null, and items too broken to render are dropped.
 import type {
+  CategoryWithCount,
   ExperienceItem,
   MediaImage,
+  PaginationMeta,
   PostCard,
   ProfileFactItem,
   ProjectItem,
@@ -156,4 +158,37 @@ export function normalizePosts(data: unknown): PostCard[] {
       const card = post(item);
       return card ? [card] : [];
     });
+}
+
+/** The renderable categories in a list response; [] when the response isn't a list. */
+export function normalizeCategories(data: unknown): CategoryWithCount[] {
+  return asArray(data)
+    .filter(hasId)
+    .flatMap((item) => {
+      const name = str(item.name).trim();
+      if (!name) return [];
+      return [
+        {
+          id: item.id,
+          name,
+          section: item.section === 'JOURNAL' ? 'JOURNAL' : 'BLOG',
+          postCount: num(item.postCount),
+        } satisfies CategoryWithCount,
+      ];
+    });
+}
+
+/** Pagination meta, falling back to "everything on this page" if the server left it out. */
+export function normalizeMeta(
+  meta: unknown,
+  fallback: { page: number; limit: number; count: number },
+): PaginationMeta {
+  if (!isRecord(meta)) {
+    return { page: fallback.page, limit: fallback.limit, total: fallback.count };
+  }
+  return {
+    page: Math.max(1, num(meta.page, fallback.page)),
+    limit: Math.max(1, num(meta.limit, fallback.limit)),
+    total: Math.max(0, num(meta.total, fallback.count)),
+  };
 }

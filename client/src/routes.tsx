@@ -19,6 +19,11 @@ const devRoutes: RouteObject[] = import.meta.env.DEV
 
 export const routes: RouteObject[] = [
   { path: '/', Component: HomePage, ErrorBoundary: RouteError },
+  {
+    path: '/blog',
+    ErrorBoundary: RouteError,
+    lazy: async () => ({ Component: (await import('./pages/blog-page')).default }),
+  },
   ...devRoutes,
   { path: '*', Component: NotFoundPage },
 ];
