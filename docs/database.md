@@ -392,7 +392,13 @@ Images are uploaded from the admin pages with signed uploads:
 2. The browser uploads the file directly to Cloudinary with that signature. `CLOUDINARY_API_SECRET` stays on the server and is never sent to the browser.
 3. The browser sends the returned `public_id` to `POST /api/v1/admin/media`. The server fetches the asset's details from the Cloudinary Admin API instead of trusting the browser's copy, and only then saves the Media row.
 
-Allowed types are jpg, png, webp and avif, with a size limit (for example 5 MB).
+Allowed types are jpg, png, webp and avif, up to 5 MB (`MEDIA_ALLOWED_FORMATS`, `MEDIA_MAX_BYTES` in `shared/src/validators/media.ts`).
+
+- Uploads go only to `CLOUDINARY_ROOT_FOLDER` (e.g. `portfolio`): the folder and the allowed formats are part of the signature.
+- `POST /admin/media` refuses an asset outside that folder (it isn't ours to claim or delete).
+- An asset in the folder that fails the checks (not an image, wrong format, over 5 MB) is deleted from Cloudinary, so rejected uploads don't pile up.
+- Uploads that succeed but are never registered (the tab closed before `POST /admin/media`) stay in Cloudinary. There is no cleanup job yet.
+- The code is in `server/src/lib/cloudinary.ts` (the only module that uses the SDK) and `server/src/services/media.ts`.
 
 Deleting a Media row also deletes the asset from Cloudinary, after the database delete succeeds. If the row is still referenced by a post block, the `RESTRICT` rule stops the delete and the Cloudinary asset is kept.
 

@@ -22,9 +22,10 @@ Security rules for the whole app. Details live in the topic docs: [auth.md](auth
 | `JWT_ISSUER`            | No     | `iss` claim put in and checked on every access token       | Yes                      |
 | `JWT_AUDIENCE`          | No     | `aud` claim put in and checked on every access token       | Yes                      |
 | `ADMIN_PATH`            | Yes    | The secret admin route: `/` + at least 12 of `A-Z a-z 0-9 _ -` | Yes                  |
-| `CLOUDINARY_CLOUD_NAME` | No     | Cloudinary account                                         | Not yet                  |
-| `CLOUDINARY_API_KEY`    | No     | Cloudinary key, sent with signed uploads                   | Not yet                  |
-| `CLOUDINARY_API_SECRET` | Yes    | Signs uploads and calls the Admin API; server only         | Not yet                  |
+| `CLOUDINARY_CLOUD_NAME` | No     | Cloudinary account                                         | Yes                      |
+| `CLOUDINARY_API_KEY`    | No     | Cloudinary key, sent with signed uploads                   | Yes                      |
+| `CLOUDINARY_API_SECRET` | Yes    | Signs uploads and calls the Admin API; server only         | Yes                      |
+| `CLOUDINARY_ROOT_FOLDER` | No    | The only folder uploads go to and assets are accepted from (default `portfolio`) | Yes   |
 
 The client's `ADMIN_PATH` (in `client/.env`, the same value as the server's) is read only by `client/vite.config.ts` at build time; only its SHA-256 is bundled, never the path. It is not a `VITE_` variable on purpose (see [admin.md](admin.md#where-it-lives)).
 

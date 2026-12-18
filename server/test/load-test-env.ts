@@ -35,6 +35,11 @@ export function loadTestEnv(): Record<string, string> {
     JWT_ISSUER: 'my-portfolio-api-test',
     JWT_AUDIENCE: 'my-portfolio-admin-test',
     ADMIN_PATH: '/test-admin-path-0123',
+    // Fake Cloudinary credentials: tests must never reach the real account.
+    CLOUDINARY_CLOUD_NAME: 'test-cloud',
+    CLOUDINARY_API_KEY: '000000000000000',
+    CLOUDINARY_API_SECRET: 'test-only-cloudinary-secret',
+    CLOUDINARY_ROOT_FOLDER: 'portfolio-test',
     ...parsed,
   };
 }
