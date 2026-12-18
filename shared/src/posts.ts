@@ -46,3 +46,11 @@ export interface CategoryWithCount {
   /** Published posts only. */
   postCount: number;
 }
+
+/** A category in the admin area: counts every post, drafts included. */
+export interface AdminCategory {
+  id: number;
+  name: string;
+  section: PostType;
+  postCount: number;
+}

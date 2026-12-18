@@ -5,7 +5,7 @@ import type { NextFunction, Request, Response } from 'express';
 import type { ApiError, ApiFailure } from '@my-portfolio/shared';
 
 import { Prisma } from '../generated/prisma/client.js';
-import { AppError, ValidationError } from '../lib/app-error.js';
+import { AppError } from '../lib/app-error.js';
 
 interface ErrorResult {
   status: number;
@@ -22,15 +22,16 @@ function isJsonParseError(err: unknown): boolean {
 }
 
 function toErrorResult(err: unknown): ErrorResult {
-  if (err instanceof ValidationError) {
+  // ValidationError is an AppError, so this covers it too; `details` only when present.
+  if (err instanceof AppError) {
     return {
       status: err.status,
-      error: { code: err.code, message: err.message, details: err.details },
+      error: {
+        code: err.code,
+        message: err.message,
+        ...(err.details && { details: err.details }),
+      },
     };
-  }
-
-  if (err instanceof AppError) {
-    return { status: err.status, error: { code: err.code, message: err.message } };
   }
 
   if (err instanceof Prisma.PrismaClientKnownRequestError) {

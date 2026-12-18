@@ -17,6 +17,8 @@ export interface ConfirmDialogProps {
   confirmLabel: string;
   onConfirm: () => void;
   pending?: boolean;
+  /** Keeps the confirm button disabled, e.g. while the action isn't allowed. */
+  confirmDisabled?: boolean;
   /** Shown above the buttons, e.g. why a delete was refused. */
   error?: string;
 }
@@ -30,6 +32,7 @@ export function ConfirmDialog({
   confirmLabel,
   onConfirm,
   pending = false,
+  confirmDisabled = false,
   error,
 }: ConfirmDialogProps) {
   return (
@@ -55,7 +58,12 @@ export function ConfirmDialog({
           >
             Cancel
           </Button>
-          <Button variant="dark" size="sm" onClick={onConfirm} disabled={pending}>
+          <Button
+            variant="dark"
+            size="sm"
+            onClick={onConfirm}
+            disabled={pending || confirmDisabled}
+          >
             {pending ? 'Working…' : confirmLabel}
           </Button>
         </DialogFooter>
