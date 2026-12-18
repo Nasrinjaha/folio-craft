@@ -26,6 +26,8 @@ Security rules for the whole app. Details live in the topic docs: [auth.md](auth
 | `CLOUDINARY_API_KEY`    | No     | Cloudinary key, sent with signed uploads                   | Not yet                  |
 | `CLOUDINARY_API_SECRET` | Yes    | Signs uploads and calls the Admin API; server only         | Not yet                  |
 
+The client's `ADMIN_PATH` (in `client/.env`, the same value as the server's) is read only by `client/vite.config.ts` at build time; only its SHA-256 is bundled, never the path. It is not a `VITE_` variable on purpose (see [admin.md](admin.md#where-it-lives)).
+
 The server validates its environment with Zod at startup and refuses to start if a required variable is missing or malformed (for example, `JWT_SECRET` shorter than 32 bytes, or `JWT_SECRET` / `ADMIN_PATH` still set to the `.env.example` placeholder). The tests get fixed test-only auth values from `server/test/load-test-env.ts`. The schema is `server/src/config/env.ts`; add each new variable there as well as to `.env.example`.
 
 The test suite reads `server/.env.test` instead (template `server/.env.test.example`, gitignored like `.env`). It only needs `DATABASE_URL`, pointing at a database whose name ends in `_test`; see [coding-standards.md](coding-standards.md#testing).

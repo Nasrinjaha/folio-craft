@@ -2,8 +2,8 @@
 import type { RouteObject } from 'react-router';
 
 import { RouteError } from './components/content/route-error';
+import CatchAllPage from './pages/catch-all-page';
 import HomePage from './pages/home-page';
-import NotFoundPage from './pages/not-found-page';
 
 // Dev-only component gallery: `import.meta.env.DEV` is false in production builds, so this route and
 // its lazy chunk are removed from the bundle.
@@ -35,5 +35,6 @@ export const routes: RouteObject[] = [
     lazy: async () => ({ Component: (await import('./pages/post-page')).default }),
   },
   ...devRoutes,
-  { path: '*', Component: NotFoundPage },
+  // Unknown paths, and the secret admin path (lazy admin chunk; see pages/catch-all-page.tsx).
+  { path: '*', Component: CatchAllPage, ErrorBoundary: RouteError },
 ];

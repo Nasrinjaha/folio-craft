@@ -9,7 +9,12 @@ The admin area is where the site owner manages all content. It is gated by the `
 - The public site has no links to the admin area. The path is left out of the sitemap and served with `X-Robots-Tag: noindex`.
 - The admin UI only calls the admin API routes under `/api/v1/admin`.
 
-**TBD:** the client needs the path at build time (e.g. a `VITE_ADMIN_PATH` variable). If the route is declared in the public router, the path string ends up in the public bundle even though the admin code doesn't. Decide how to keep it out, for example by having the server serve a separate admin entry only on that path.
+**How the path stays out of the public bundle:**
+
+- The client reads `ADMIN_PATH` from `client/.env` at build time. It has the same value as `server/.env` and is deliberately **not** `VITE_`-prefixed. `client/vite.config.ts` validates it with the server's rule (a bad value fails the build; an empty one disables the admin area with a warning) and puts only its SHA-256 into the bundle as `__ADMIN_PATH_HASH__`.
+- The router has no admin route. The `*` route (`client/src/pages/catch-all-page.tsx`) hashes the first path segment (`client/src/lib/admin-gate.ts`, only for segments shaped like an admin path). On a match it lazy-loads `client/src/admin/admin-app.tsx`; anything else is "Page not found".
+- The admin chunk's file name (`admin-app-….js`) shows that an admin area exists, but not where.
+- The host must serve `index.html` for unknown paths (SPA fallback), and should add `X-Robots-Tag: noindex` on the admin path. The admin app always renders `<meta name="robots" content="noindex, nofollow">` as well.
 
 ## Access
 
@@ -29,7 +34,7 @@ These are never included in any API response, even to the owner. Subscriber emai
 
 ## Pages
 
-All pages sit inside the admin shell (side navigation and top bar). Every page shows a loading state while it fetches, and a `401` on any request sends the owner back to the password page.
+All pages sit inside the admin shell (side navigation and top bar; `client/src/admin/components/admin-shell.tsx`). Until each page is built, its route shows a "Coming soon" placeholder (`client/src/admin/pages/placeholder-page.tsx`), and unknown admin paths show an admin "Page not found". Every page shows a loading state while it fetches, and a `401` on any request sends the owner back to the password page.
 
 ### Password page
 
@@ -38,7 +43,8 @@ All pages sit inside the admin shell (side navigation and top bar). Every page s
 | **Route** | `<admin>` when logged out |
 | **API** | `POST /admin/auth/login`, `GET /admin/auth/me` |
 | **Empty state** | n/a |
-| **Error states** | Wrong password: "Invalid password" under the field. Locked (`423`): a lockout message telling the owner to try again later; the form is disabled. Rate limited (`429`): "Too many attempts, try again shortly." |
+| **Error states** | Wrong password: "Invalid password" under the field. Locked (`423`): a lockout message telling the owner to try again later; the form is disabled for 15 minutes (the server doesn't say when the lock ends) or until a reload. Rate limited (`429`): "Too many attempts, try again shortly." Network or server error: "Something went wrong. Please try again." The field is cleared after each error. |
+| **Built** | `client/src/admin/pages/password-page.tsx`. The session check is `useAdminSession` (`client/src/admin/hooks/use-admin-session.ts`). |
 
 ### Dashboard
 
@@ -145,4 +151,3 @@ See [ui.md](ui.md#admin-area-layout-patterns).
 - Scheduled publishing.
 - More dashboard metrics, such as page views.
 - Showing where each image is used (needs an API endpoint).
-- Keeping the secret path out of the public bundle.

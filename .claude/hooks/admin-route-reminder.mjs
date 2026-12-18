@@ -10,10 +10,11 @@ process.stdin.on('end', () => {
   const { tool_name: toolName = '', tool_input: toolInput = {} } = payload;
   const filePath = String(toolInput.file_path ?? '').replaceAll('\\', '/');
 
-  // Fire only when BOTH match: an edit tool (never Read or other tools) AND the server admin routes file (never unrelated files).
+  // Fire only when BOTH match: an edit tool (never Read or other tools) AND a server admin routes file
+  // (never unrelated files): the old single-file names, or any .ts file in server/src/routes/admin/.
   if (
     /^(Edit|Write|MultiEdit)$/.test(toolName) &&
-    /server\/src\/routes\/admin(-routes|\.routes)?\.ts$/.test(filePath)
+    /server\/src\/routes\/admin((-routes|\.routes)?\.ts|\/.+\.ts)$/.test(filePath)
   ) {
     const message =
       'Admin routes edited: confirm requireAdmin middleware is attached to every new route.';
