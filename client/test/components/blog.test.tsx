@@ -7,6 +7,8 @@ import { FeaturedCarousel } from '@/components/blog/featured-carousel';
 import type { FeaturedPost } from '@/components/blog/featured-carousel';
 import { StoryCard } from '@/components/blog/story-card';
 
+import { renderWithRouter } from '../helpers/render';
+
 const POSTS: FeaturedPost[] = [
   {
     slug: 'one',
@@ -28,7 +30,7 @@ function currentDot(): string | null {
 
 describe('BlogCard', () => {
   it('renders an article whose title links to the post', () => {
-    render(
+    renderWithRouter(
       <BlogCard
         title="Shipping a portfolio"
         excerpt="What I learned."
@@ -48,7 +50,7 @@ describe('BlogCard', () => {
   });
 
   it('renders the image with an empty alt (it repeats the title)', () => {
-    const { container } = render(
+    const { container } = renderWithRouter(
       <BlogCard
         title="T"
         excerpt="E"
@@ -65,7 +67,7 @@ describe('BlogCard', () => {
 
 describe('StoryCard', () => {
   it('renders kind, location, date, read time and the title link', () => {
-    render(
+    renderWithRouter(
       <StoryCard
         title="A week in Kyoto"
         excerpt="Temples and rain."
@@ -86,7 +88,7 @@ describe('StoryCard', () => {
   });
 
   it('leaves the location out when there is none', () => {
-    render(
+    renderWithRouter(
       <StoryCard
         title="T"
         excerpt="E"

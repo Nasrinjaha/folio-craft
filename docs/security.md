@@ -80,6 +80,7 @@ Everything stored in the database is treated as untrusted when rendered, includi
 - Never use `dangerouslySetInnerHTML` with stored content. If rich text is ever needed, sanitize it first (for example with DOMPurify); that is TBD.
 - `PRE` (code) blocks are rendered as text inside `<pre><code>`, never as HTML.
 - Links from stored content (social links, project links, résumé URL) must be `http:` or `https:`, checked in the Zod schema, so a `javascript:` URL can never be saved. External links open with `rel="noopener noreferrer"`.
+- The client checks again before rendering: stored URLs reach an `href` only through `client/src/lib/links.ts` (`safeExternalUrl` allows `http:`, `https:` and `mailto:`; `socialLinkView` builds GitHub/LinkedIn URLs from handles with the handle URL-encoded). A stored project `color` is used as an inline background only if it's a hex value.
 - The subscriber CSV export escapes cells that start with `=`, `+`, `-` or `@`, so a crafted email can't run as a spreadsheet formula.
 
 ## Other protections

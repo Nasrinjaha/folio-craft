@@ -1,3 +1,5 @@
+import { Link } from 'react-router';
+
 import { Badge } from '@/components/core/badge';
 import { cn } from '@/lib/utils';
 
@@ -58,12 +60,12 @@ export function BlogCard({
       </p>
 
       <h3 className="text-lg leading-[1.35] font-bold tracking-[-0.01em] text-ink-900 transition-colors duration-fast group-hover/card:text-accent-800">
-        <a
-          href={href}
+        <Link
+          to={href}
           className="outline-none after:absolute after:inset-0 after:rounded-xl focus-visible:after:shadow-focus focus-visible:after:outline-2 focus-visible:after:outline-offset-2 focus-visible:after:outline-primary-400 focus-visible:after:outline-solid"
         >
           {title}
-        </a>
+        </Link>
       </h3>
 
       <p className="line-clamp-2 text-sm text-ink-500">{excerpt}</p>
