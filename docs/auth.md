@@ -12,6 +12,8 @@ See [database.md](database.md) for the `site_owner` and `admin_session` tables a
 
 The owner's account is created once, by the seed script or a CLI command that reads the password from the terminal (never from an argument or a file). The same command can reset a forgotten password. An email reset flow is TBD.
 
+- The seed gives the owner a placeholder hash that can never verify. Set a real password with `npm run admin:set-password -w server` (`server/src/scripts/set-admin-password.ts`). It asks twice with echo off, needs an interactive terminal (PowerShell, cmd or a Unix terminal), checks the 12–128 rule, resets the lockout and signs out every session.
+
 ## Passwords
 
 - Hashed with **Argon2id** and stored in `site_owner.password_hash` as the standard encoded string (`$argon2id$v=19$m=...,t=...,p=...$salt$hash`), so the parameters travel with the hash. The plain password is never stored or logged.
@@ -36,17 +38,20 @@ Both tokens are set by the server as cookies. They are never put in `localStorag
 
 | Cookie                       | Holds          | Flags                                   | Path                       |
 | ---------------------------- | -------------- | --------------------------------------- | -------------------------- |
-| `admin_access` (proposed)    | Access token   | `HttpOnly`, `Secure`, `SameSite=Strict` | `/api/v1/admin`               |
-| `admin_refresh` (proposed)   | Refresh token  | `HttpOnly`, `Secure`, `SameSite=Strict` | `/api/v1/admin/auth/refresh`  |
-| `admin_csrf` (proposed)      | CSRF token     | `Secure`, `SameSite=Strict`, readable by JavaScript | `/`             |
+| `admin_access`               | Access token   | `HttpOnly`, `Secure`, `SameSite=Strict` | `/api/v1/admin`               |
+| `admin_refresh`              | Refresh token  | `HttpOnly`, `Secure`, `SameSite=Strict` | `/api/v1/admin/auth/refresh`  |
+| `admin_csrf`                 | CSRF token     | `Secure`, `SameSite=Strict`, readable by JavaScript | `/`             |
 
-Cookie names are not decided yet; the names above are proposals.
+Built in `server/src/lib/auth-cookies.ts`. `Secure` is set only when `NODE_ENV=production`, so local development over `http://localhost` works. The access cookie lives 15 minutes, the refresh and CSRF cookies 7 days.
 
 The browser sends the cookies automatically on every admin request. The React client uses `fetch` with `credentials: "include"`.
 
 ### CSRF
 
-State-changing admin requests (`POST`, `PUT`, `PATCH`, `DELETE`) also send the CSRF token in a header (double-submit pattern; header name TBD, e.g. `X-CSRF-Token`). The server checks that the header matches the CSRF cookie.
+State-changing admin requests (`POST`, `PUT`, `PATCH`, `DELETE`) also send the CSRF token in the `X-CSRF-Token` header (double-submit pattern). The server checks that the header matches the `admin_csrf` cookie in constant time (`requireCsrf`, `server/src/middleware/csrf.ts`); a missing or different value gets `403 CSRF_INVALID`. A new CSRF token is issued on every login and refresh.
+
+- **Login is exempt:** there is no CSRF cookie yet, and `SameSite=Strict` plus a JSON body already stop cross-site posts.
+- **Refresh requires it:** the CSRF cookie lives at `/` for as long as the refresh cookie, so the admin app always has it.
 
 Because the refresh cookie's path is `/api/v1/admin/auth/refresh`, also set `admin_refresh` to be cleared at that same path; a cookie is only cleared when the path matches.
 
@@ -71,8 +76,10 @@ The password page on the secret route submits to `POST /api/v1/admin/auth/login`
 
 1. Read the access token cookie and verify it with `jsonwebtoken`, pinning `algorithms: ["HS256"]` and checking `iss` and `aud`. A missing, expired or invalid token gets `401`.
 2. Load the `admin_session` for the `sid` claim. If it has been deleted or has expired, the token is revoked: `401`. This makes logout take effect immediately, without waiting for the access token to expire.
-3. Check `role === "ADMIN"` from the verified token and the database, never from anything the client sends. Anything else gets `403`.
-4. Attach `req.owner = { id, sessionId }` and update `last_used_at`.
+3. Check `role === "ADMIN"` from the verified token, never from anything the client sends. Anything else gets `403`. The database side of the check is that the session exists and belongs to the token's `sub`: `site_owner.role` is the owner's job title ("Full-stack developer"), not an auth role, and there is only one owner. A real auth-role column would be a schema change, if ever needed.
+4. Attach `req.owner = { id, sessionId }` and update `last_used_at` (at most once a minute, so a burst of requests doesn't write every time).
+
+Built in `server/src/middleware/require-admin.ts`; tokens in `server/src/lib/tokens.ts`.
 
 Every admin query then puts `req.owner.id` in its `WHERE` clause.
 
@@ -84,7 +91,13 @@ Every admin query then puts `req.owner.id` in its `WHERE` clause.
 2. Rotate: issue a new refresh token, store its hash, and issue a new access token.
 3. If a refresh token arrives that was already rotated away (a sign it was stolen), delete the session so the owner has to log in again.
 
-Detecting a rotated-away token needs the server to remember previous token hashes for the session (for example a `previous_token_hash` column or a token-family table). How that is stored is TBD.
+Detecting a rotated-away token uses `admin_session.previous_token_hash` (unique): the SHA-256 of the token rotated away last.
+
+- Rotation is an `UPDATE … WHERE token_hash = <old>`, so two racing refreshes can't both succeed.
+- A rotated-away token seen within **10 seconds** of the rotation (two tabs, or two requests that both got a `401`) is refused with `401` but the session is kept. Later than that, it's treated as theft and the session is deleted.
+- Only the most recent rotated-away token is remembered. An older one just gets `401 INVALID_REFRESH_TOKEN` without deleting the session.
+- **Sliding expiry:** each rotation sets `expires_at` 7 days ahead. There is no absolute cap yet.
+- A refused refresh clears the auth cookies.
 
 ### Logout
 
@@ -96,7 +109,14 @@ Requires the current password. On success it deletes every other session.
 
 ### Cleanup
 
-A periodic job deletes expired sessions (using the `admin_session (expires_at)` index).
+A periodic job deletes expired sessions (using the `admin_session (expires_at)` index): `cleanupExpiredSessions()` in `server/src/services/auth.ts`, run by `server/src/scripts/cleanup-sessions.ts`.
+
+| Where       | Command |
+| ----------- | ------- |
+| Development | `npm run auth:cleanup -w server` |
+| Production  | `node --env-file=.env dist/scripts/cleanup-sessions.js` (after `npm run build`), from `server/` |
+
+Schedule it hourly with whatever the host offers: a cron entry such as `0 * * * * cd /app/server && node --env-file=.env dist/scripts/cleanup-sessions.js`, a platform cron job, or Windows Task Scheduler. It prints how many rows it deleted and exits non-zero on failure. Expired sessions are already refused on every request, so cleanup only keeps the table small.
 
 ## Error responses
 

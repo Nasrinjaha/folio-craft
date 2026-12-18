@@ -30,6 +30,11 @@ export function loadTestEnv(): Record<string, string> {
   return {
     NODE_ENV: 'test',
     CLIENT_URL: 'http://localhost:5173',
+    // Test-only auth values, so .env.test needs nothing but DATABASE_URL. Never used outside tests.
+    JWT_SECRET: 'test-only-jwt-secret-0123456789abcdef-0123456789',
+    JWT_ISSUER: 'my-portfolio-api-test',
+    JWT_AUDIENCE: 'my-portfolio-admin-test',
+    ADMIN_PATH: '/test-admin-path-0123',
     ...parsed,
   };
 }
