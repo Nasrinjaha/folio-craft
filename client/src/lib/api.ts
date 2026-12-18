@@ -1,6 +1,11 @@
 // Typed fetch for the REST API (docs/api.md#response-shape). Failures become an ApiError carrying the
 // server's `code` and safe `message` (docs/errors-and-validation.md#error-handling-on-the-client).
-import type { ApiResponse, ValidationIssue } from '@my-portfolio/shared';
+import type {
+  ApiResponse,
+  ApiSuccess,
+  PaginationMeta,
+  ValidationIssue,
+} from '@my-portfolio/shared';
 
 export class ApiError extends Error {
   readonly status: number;
@@ -16,13 +21,25 @@ export class ApiError extends Error {
   }
 }
 
-/** GETs `/api/v1<path>` and returns `data`; throws ApiError on any failure. */
-export async function apiGet<T>(path: string, options: { signal?: AbortSignal } = {}): Promise<T> {
+interface RequestOptions {
+  signal?: AbortSignal;
+  method?: 'GET' | 'POST';
+  body?: unknown;
+}
+
+/** Sends one request to `/api/v1<path>` and returns the success envelope; throws ApiError otherwise. */
+async function request<T>(path: string, options: RequestOptions = {}): Promise<ApiSuccess<T>> {
+  const { signal, method = 'GET', body: payload } = options;
+  const headers: Record<string, string> = { Accept: 'application/json' };
+  if (payload !== undefined) headers['Content-Type'] = 'application/json';
+
   let response: Response;
   try {
     response = await fetch(`/api/v1${path}`, {
-      headers: { Accept: 'application/json' },
-      signal: options.signal,
+      method,
+      headers,
+      body: payload === undefined ? undefined : JSON.stringify(payload),
+      signal,
     });
   } catch (error) {
     if (error instanceof DOMException && error.name === 'AbortError') throw error;
@@ -36,10 +53,29 @@ export async function apiGet<T>(path: string, options: { signal?: AbortSignal } 
     body = null;
   }
 
-  if (body?.success === true) return body.data;
+  if (body?.success === true) return body;
   if (body && body.success === false) {
     const { code, message, details } = body.error;
     throw new ApiError(response.status, code, message, details);
   }
   throw new ApiError(response.status, 'INTERNAL_ERROR', 'Something went wrong');
+}
+
+/** GETs `/api/v1<path>` and returns `data`; throws ApiError on any failure. */
+export async function apiGet<T>(path: string, options: { signal?: AbortSignal } = {}): Promise<T> {
+  return (await request<T>(path, options)).data;
+}
+
+/** GETs a paginated list: `data` plus `meta` (undefined if the server left it out). */
+export async function apiGetPage<T>(
+  path: string,
+  options: { signal?: AbortSignal } = {},
+): Promise<{ data: T; meta: PaginationMeta | undefined }> {
+  const { data, meta } = await request<T>(path, options);
+  return { data, meta };
+}
+
+/** POSTs a JSON body to `/api/v1<path>` and returns `data`; throws ApiError on any failure. */
+export async function apiPost<T>(path: string, body: unknown): Promise<T> {
+  return (await request<T>(path, { method: 'POST', body })).data;
 }

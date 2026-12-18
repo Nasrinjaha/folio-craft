@@ -63,7 +63,7 @@ Skill, Service and ProfileFact store a Lucide icon name (`atom`, `layout`, `map-
 
 ### Not-found page
 
-`pages/not-found-page.tsx` (**provisional**) answers every path without a page, including `/posts/:slug`, `/blog` and `/about` until they're built: a SectionTitle "Page not found" and a "Back to home" Button.
+`pages/not-found-page.tsx` (**provisional**) answers every path without a page, including `/posts/:slug` and `/about` until they're built: a SectionTitle "Page not found" and a "Back to home" Button.
 
 ### Dev component gallery
 
@@ -378,8 +378,8 @@ Props: `name`, `initials`, `role`, `links[] {href, label}`, `active`, `cta` (def
 | Home bento        | BentoCards: About, Skills (SkillTiles), Projects, Experience (TimelineItems), Services, and a contact tile (ink tone). Built in `pages/home-page.tsx` + `components/home/`, in one auto-fit grid (min 440px, gap 24px) where the hero, featured carousel and journal span all columns. Skills is the sky tile; contact is the ink tile. **Provisional:** project rows (a 48px image, or a swatch of the stored hex `color`, then name and type, linked if `url` is safe) and the contact tile text. Data: `GET /api/v1/profile`, `GET /api/v1/posts?featured=true`, `GET /api/v1/posts?type=JOURNAL&limit=3`. |
 | Home "From my journal" | SectionTitle + the 3 latest StoryCards. |
 | Home featured     | FeaturedCarousel. |
-| Blog list hero    | `bg-dark` container, inverse SectionTitle, NewsletterForm (`inverse`, source `BLOG`). |
-| Blog list         | FilterPill row (All + blog categories) + BlogCard grid. |
+| Blog list hero    | `bg-dark` container, inverse SectionTitle, NewsletterForm (`inverse`, source `BLOG`). Built in `components/blog/blog-hero.tsx`: SectionTitle `as="h1"` (eyebrow "Blog", "Explore the **blog**"), then the newsletter row wired to `POST /api/v1/subscribers` via `hooks/use-subscribe.ts` (429 → "Too many sign-up attempts. Please wait a few minutes and try again."). |
+| Blog list         | FilterPill row (All + blog categories) + BlogCard grid. Built in `pages/blog-page.tsx`. "All Posts" is UI-only; the other pills come from `GET /api/v1/categories?section=BLOG` with counts. State is in the URL, `/blog?category=<name>&page=<n>` (`lib/blog-params.ts`: a bad page becomes 1, defaults are left out), so links and back/forward work. Grid: auto-fill, min 300px, gap 24px, 12 per page. **Pagination:** numbered page links (`components/content/pagination.tsx`, **provisional**, FilterPill look; `1 … 4 5 6 … 12` past 7 pages; hidden for one page). States: pill and card skeletons (`components/blog/blog-skeletons.tsx`); posts failure → ErrorState with retry; categories failure → only "All Posts"; empty → "No posts in this category yet." with an "All Posts" button; a page past the end → "This page is empty." with a link to page 1. |
 | About             | Intro with photo and fact pills, "My story" paragraphs with a quote, journal FilterPills (All / Travel / Daily life / Stories, with counts) + StoryCard grid, newsletter band (source `ABOUT`). |
 | Post / story page | A narrow reading column (header 720px, body 680px), a 21:9 cover image, the rendered blocks (`P`, `H2`, `PRE`, `QUOTE`, `IMAGE`), a subscribe band (source `POST`), then a "Keep reading" grid of 3. Prose and code block styles are **TBD**. |
 | Footer            | `bg-dark`, white text. Contents **TBD**. |

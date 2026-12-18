@@ -1,11 +1,23 @@
-// Data hooks for the public API. Query keys: ['profile'], ['posts', params].
+// Data hooks for the public API. Query keys: ['profile'], ['posts', params],
+// ['posts', 'page', params], ['categories', section].
 import { useQuery } from '@tanstack/react-query';
 import type { UseQueryResult } from '@tanstack/react-query';
 
-import type { ListPostsQuery, PostCard, PublicProfile } from '@my-portfolio/shared';
+import type {
+  CategoryWithCount,
+  ListPostsQuery,
+  PaginationMeta,
+  PostCard,
+  PublicProfile,
+} from '@my-portfolio/shared';
 
-import { ApiError, apiGet } from '@/lib/api';
-import { normalizePosts, normalizeProfile } from '@/lib/normalize';
+import { ApiError, apiGet, apiGetPage } from '@/lib/api';
+import {
+  normalizeCategories,
+  normalizeMeta,
+  normalizePosts,
+  normalizeProfile,
+} from '@/lib/normalize';
 
 export type PostsParams = Partial<ListPostsQuery>;
 
@@ -38,5 +50,40 @@ export function usePosts(params: PostsParams): UseQueryResult<PostCard[], ApiErr
     queryKey: ['posts', params],
     queryFn: async ({ signal }) =>
       normalizePosts(await apiGet<unknown>(`/posts${toSearch(params)}`, { signal })),
+  });
+}
+
+export interface PostsPage {
+  posts: PostCard[];
+  meta: PaginationMeta;
+}
+
+/** GET /api/v1/posts with filters, keeping `meta` for pagination. */
+export function usePostsPage(params: PostsParams): UseQueryResult<PostsPage, ApiError> {
+  return useQuery<PostsPage, ApiError>({
+    queryKey: ['posts', 'page', params],
+    queryFn: async ({ signal }) => {
+      const { data, meta } = await apiGetPage<unknown>(`/posts${toSearch(params)}`, { signal });
+      const posts = normalizePosts(data);
+      return {
+        posts,
+        meta: normalizeMeta(meta, {
+          page: params.page ?? 1,
+          limit: params.limit ?? 12,
+          count: posts.length,
+        }),
+      };
+    },
+  });
+}
+
+/** GET /api/v1/categories?section= */
+export function useCategories(
+  section: CategoryWithCount['section'],
+): UseQueryResult<CategoryWithCount[], ApiError> {
+  return useQuery<CategoryWithCount[], ApiError>({
+    queryKey: ['categories', section],
+    queryFn: async ({ signal }) =>
+      normalizeCategories(await apiGet<unknown>(`/categories?section=${section}`, { signal })),
   });
 }
