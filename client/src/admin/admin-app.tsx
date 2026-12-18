@@ -5,9 +5,11 @@ import { Route, Routes } from 'react-router';
 
 import { ErrorState } from '@/components/content/error-state';
 import { Icon } from '@/components/core/icon';
+import { Toaster } from '@/components/ui/sonner';
 
 import { AdminShell } from './components/admin-shell';
 import { useAdminSession, useSessionExpiredHandler } from './hooks/use-admin-session';
+import { MediaPage } from './pages/media-page';
 import { PasswordPage } from './pages/password-page';
 import { AdminPlaceholderPage } from './pages/placeholder-page';
 
@@ -22,11 +24,6 @@ const SECTIONS = [
     path: 'categories',
     title: 'Categories',
     description: 'Categories for the blog and the journal, with post counts.',
-  },
-  {
-    path: 'media',
-    title: 'Media',
-    description: 'The image library: uploads, alt text and where each image is used.',
   },
   {
     path: 'profile',
@@ -86,6 +83,7 @@ export default function AdminApp({ basePath }: AdminAppProps) {
               />
             }
           />
+          <Route path="media" element={<MediaPage />} />
           {SECTIONS.map((section) => (
             <Route
               key={section.path}
@@ -115,6 +113,8 @@ export default function AdminApp({ basePath }: AdminAppProps) {
       {/* Never index the admin area, whatever the host sends (docs/admin.md#where-it-lives). */}
       <meta name="robots" content="noindex, nofollow" />
       {content}
+      {/* Success messages after uploads and deletes (docs/ui.md: toasts). Admin-only. */}
+      <Toaster position="top-right" closeButton duration={8000} />
     </>
   );
 }

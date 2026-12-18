@@ -91,3 +91,12 @@ export async function apiPost<T>(path: string, body: unknown): Promise<T> {
 export async function apiRequest<T>(path: string, options: RequestOptions = {}): Promise<T> {
   return (await request<T>(path, options)).data;
 }
+
+/** Like apiRequest, but keeps the pagination `meta` (undefined if the server left it out). */
+export async function apiRequestPage<T>(
+  path: string,
+  options: RequestOptions = {},
+): Promise<{ data: T; meta: PaginationMeta | undefined }> {
+  const { data, meta } = await request<T>(path, options);
+  return { data, meta };
+}

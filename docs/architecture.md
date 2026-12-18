@@ -47,8 +47,8 @@ React + Vite single-page app.
 | `/client/src/routes.tsx`            | The route table (React Router v7, data mode). `main.tsx` passes it to `createBrowserRouter`; tests pass it to `createMemoryRouter`. |
 | `/client/src/pages`                 | One component per route. Arranges feature components and fetches data; no raw styling beyond layout. |
 | `/client/src/components/<area>`     | Feature components for one area (`core`, `content`, `blog`, `forms`, `navigation`, `home`), built from UI primitives. `home` holds the Home page sections. |
-| `/client/src/admin`                 | The admin area: a separate lazy chunk (`admin-app.tsx` is its root, loaded by `pages/catch-all-page.tsx` at the secret path). Holds its own `components`, `hooks`, `lib` (`admin-api.ts`) and `pages`. Never imported by public code except that one lazy import. |
-| `/client/src/components/ui`         | shadcn UI primitives with no feature or business knowledge.            |
+| `/client/src/admin`                 | The admin area: a separate lazy chunk (`admin-app.tsx` is its root, loaded by `pages/catch-all-page.tsx` at the secret path). Holds its own `components` (`confirm-dialog`, `media/` with the MediaPicker), `hooks`, `lib` (`admin-api.ts`, `cloudinary-upload.ts`) and `pages`. Never imported by public code except that one lazy import. |
+| `/client/src/components/ui`         | shadcn UI primitives with no feature or business knowledge. `dialog.tsx` is used only by admin code, so it stays out of the public bundle. |
 | `/client/src/pages/dev`             | Dev-only pages, loaded only when `import.meta.env.DEV` (the `/dev/components` gallery). Never in production builds. |
 | `/client/src/hooks`                 | Shared React hooks. `queries.ts` has the TanStack Query hooks (`useProfile`, `usePosts`). |
 | `/client/src/lib`                   | Small helpers: `api.ts` (`apiGet`, `ApiError`), `query-client.ts`, `format.ts` (dates, read time, years), `links.ts` (safe hrefs), `admin-gate.ts` (recognises the admin path by its hash), `icon-registry.ts`, `cn` (configured for the theme), the focus-ring classes. |

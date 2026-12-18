@@ -410,7 +410,7 @@ The admin area sits behind the secret route (see [database.md](database.md#admin
 - **Forms:** shadcn Form with react-hook-form and the same Zod schemas the API uses, imported from `shared/src/validators`, built from the Input spec above. The post editor has a reorderable block list and an image picker that uploads to Cloudinary.
 - **Stat cards:** published posts, drafts, journal entries and active subscribers, built on BentoCard.
 - **Media library:** a grid with a signed-upload dropzone, upload progress and alt-text editing.
-- **Feedback:** toasts for save, publish and delete, and a confirm dialog (over `bg-scrim`) for every delete. Toast design **TBD**.
+- **Feedback:** toasts for save, publish and delete, and a confirm dialog (over `bg-scrim`) for every delete. Toasts use shadcn **Sonner** (`src/components/ui/sonner.tsx`, light-only, no `next-themes`), mounted once in `client/src/admin/admin-app.tsx` at the **top right**, closing after 8 s with a close button. Call `toast.success(title, { description })` from `sonner`; the success icon uses the `success` token. Built so far: "Image uploaded" (per file) and "Image deleted" on the Media page. Errors stay inline next to what failed. Final toast design **TBD**.
 
 ## Content rules
 

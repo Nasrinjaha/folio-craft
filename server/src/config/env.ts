@@ -1,6 +1,15 @@
 // Validates the server's environment once at startup (see docs/security.md#secrets).
 import { z } from 'zod';
 
+// A required Cloudinary credential that isn't the .env.example placeholder.
+const cloudinaryValue = z
+  .string()
+  .trim()
+  .min(1, 'is required (Cloudinary console → Settings → API Keys)')
+  .refine((value) => !value.startsWith('replace-with'), {
+    message: 'is still the .env.example placeholder',
+  });
+
 const envSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   PORT: z.coerce.number().int().positive().default(4000),
@@ -24,6 +33,19 @@ const envSchema = z.object({
     .refine((value) => !value.startsWith('/replace-with'), {
       message: 'is still the .env.example placeholder; generate a random path',
     }),
+  // Signed uploads and the Admin API (docs/database.md#image-uploads-cloudinary). Server only.
+  CLOUDINARY_CLOUD_NAME: cloudinaryValue,
+  CLOUDINARY_API_KEY: cloudinaryValue,
+  CLOUDINARY_API_SECRET: cloudinaryValue,
+  // The one folder uploads go to and assets are accepted from, e.g. "portfolio" (no slashes at the ends).
+  CLOUDINARY_ROOT_FOLDER: z
+    .string()
+    .trim()
+    .regex(
+      /^[A-Za-z0-9_-]+(\/[A-Za-z0-9_-]+)*$/,
+      'must be a folder name like "portfolio" (letters, digits, _ or -, no leading or trailing "/")',
+    )
+    .default('portfolio'),
 });
 
 export type Env = z.infer<typeof envSchema>;

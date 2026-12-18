@@ -112,7 +112,9 @@ Saving a post with new fields and blocks writes both in one transaction (see [da
 | **Shows** | A grid of images with a signed-upload dropzone and upload progress. Selecting an image shows its details, editable alt text, and where it is used. |
 | **Empty state** | No images: the dropzone with "Upload your first image". |
 | **Error states** | Wrong type or too large: rejected before upload with the allowed types (jpg, png, webp, avif) and size limit. Upload or verification fails: error on that tile, with retry. Delete an image used in a post (`409 MEDIA_IN_USE`): the dialog names the posts that use it; it can't be deleted until removed from them. |
-| **TBD** | "Where it is used" needs an endpoint or field that lists each image's references (owner photo, covers, project images, post blocks). Not yet in [api.md](api.md). |
+| **Built** | `client/src/admin/pages/media-page.tsx` with `components/media/` (`upload-dropzone`, `media-grid`, `media-details`) and `hooks/use-media.ts`. "Where it is used" is the `usedIn` field of `GET /admin/media`. Selecting an image opens a side panel (above the grid on small screens). The delete dialog also says which references (profile photo, covers, projects) will be cleared. |
+
+**MediaPicker** (`client/src/admin/components/media/media-picker.tsx`): a dialog to choose a library image or upload a new one (selected automatically), for the post editor, profile photo and project images. Props: `open`, `onOpenChange`, `onSelect(item)`, `title`. The confirm dialog is `client/src/admin/components/confirm-dialog.tsx`.
 
 ### Subscribers
 
@@ -150,4 +152,3 @@ See [ui.md](ui.md#admin-area-layout-patterns).
 - Autosaving drafts.
 - Scheduled publishing.
 - More dashboard metrics, such as page views.
-- Showing where each image is used (needs an API endpoint).

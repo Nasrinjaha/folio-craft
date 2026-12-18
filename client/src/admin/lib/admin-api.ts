@@ -1,7 +1,9 @@
 // The admin API client (docs/auth.md#client-flow): calls /api/v1/admin…, sends the CSRF header on
 // state-changing requests, and on a 401 refreshes once and retries. If that fails, the session is
 // over: listeners are told so the UI can show the password page.
-import { ApiError, apiRequest } from '@/lib/api';
+import type { PaginationMeta } from '@my-portfolio/shared';
+
+import { ApiError, apiRequestPage } from '@/lib/api';
 import type { HttpMethod } from '@/lib/api';
 
 const CSRF_COOKIE = 'admin_csrf';
@@ -23,13 +25,23 @@ function readCsrfToken(): string | undefined {
   return undefined;
 }
 
-function send<T>(method: HttpMethod, path: string, options: AdminRequestOptions): Promise<T> {
+interface Page<T> {
+  data: T;
+  meta: PaginationMeta | undefined;
+}
+
+function send<T>(method: HttpMethod, path: string, options: AdminRequestOptions): Promise<Page<T>> {
   const headers: Record<string, string> = {};
   if (method !== 'GET') {
     const token = readCsrfToken();
     if (token) headers[CSRF_HEADER] = token;
   }
-  return apiRequest<T>(`/admin${path}`, { method, headers, credentials: 'include', ...options });
+  return apiRequestPage<T>(`/admin${path}`, {
+    method,
+    headers,
+    credentials: 'include',
+    ...options,
+  });
 }
 
 // One refresh at a time: requests that get a 401 together share it (the server rotates the token).
@@ -61,14 +73,10 @@ function notifySessionExpired(): void {
   for (const listener of expiredListeners) listener();
 }
 
-/** Sends a request to `/api/v1/admin<path>` and returns `data`; throws ApiError on any failure. */
-export async function adminRequest<T>(
-  method: HttpMethod,
-  path: string,
-  options: AdminRequestOptions = {},
-): Promise<T> {
+/** Runs `attempt`; on a 401, refreshes once (shared) and runs it again. */
+async function withRefresh<R>(path: string, attempt: () => Promise<R>): Promise<R> {
   try {
-    return await send<T>(method, path, options);
+    return await attempt();
   } catch (error) {
     if (!(error instanceof ApiError) || error.status !== 401 || NO_RETRY.has(path)) throw error;
   }
@@ -79,9 +87,26 @@ export async function adminRequest<T>(
   }
 
   try {
-    return await send<T>(method, path, options);
+    return await attempt();
   } catch (error) {
     if (error instanceof ApiError && error.status === 401) notifySessionExpired();
     throw error;
   }
+}
+
+/** Sends a request to `/api/v1/admin<path>` and returns `data`; throws ApiError on any failure. */
+export async function adminRequest<T>(
+  method: HttpMethod,
+  path: string,
+  options: AdminRequestOptions = {},
+): Promise<T> {
+  return (await withRefresh(path, () => send<T>(method, path, options))).data;
+}
+
+/** GETs a paginated admin list: `data` plus the pagination `meta`. */
+export function adminRequestPage<T>(
+  path: string,
+  options: Omit<AdminRequestOptions, 'body'> = {},
+): Promise<Page<T>> {
+  return withRefresh(path, () => send<T>('GET', path, options));
 }

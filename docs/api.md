@@ -112,7 +112,8 @@ Both must be whole numbers of at least 1; anything else (including `limit` over 
 | `RECORD_NOT_FOUND`      | 404    | A profile-list item doesn't exist; also Prisma `P2025`.      |
 | `SLUG_TAKEN`            | 409    | Another post already uses that slug.                         |
 | `CATEGORY_HAS_POSTS`    | 409    | Deleting a category that still has posts.                    |
-| `MEDIA_IN_USE`          | 409    | Deleting an image still used in a post block.                |
+| `MEDIA_IN_USE`          | 409    | Deleting an image still used in a post block. The message names the posts. |
+| `MEDIA_EXISTS`          | 409    | `POST /admin/media` with a `publicId` already in the library. |
 | `CONFLICT`              | 409    | Any other unique-constraint clash (Prisma `P2002`).          |
 | `ACCOUNT_LOCKED`        | 423    | `locked_until` is in the future.                             |
 | `RATE_LIMITED`          | 429    | Too many requests from this IP.                              |
@@ -471,8 +472,10 @@ X-CSRF-Token: ...
 ```
 
 ```json
-{ "success": true, "data": { "signature": "a1b2...", "timestamp": 1796544000, "folder": "portfolio/", "apiKey": "123456789", "cloudName": "..." } }
+{ "success": true, "data": { "signature": "a1b2...", "timestamp": 1796544000, "folder": "portfolio", "apiKey": "123456789", "cloudName": "...", "allowedFormats": "jpg,png,webp,avif" } }
 ```
+
+The browser posts the file to `https://api.cloudinary.com/v1_1/<cloudName>/image/upload` with `api_key`, `timestamp`, `signature`, `folder` and `allowed_formats` exactly as returned (they are all signed). Sent with `Cache-Control: no-store`; a signature is valid for one hour.
 
 ```http
 POST /api/v1/admin/media
@@ -487,6 +490,26 @@ X-CSRF-Token: ...
 ```json
 { "success": true, "data": { "id": 42, "cloudinaryPublicId": "portfolio/desk-setup", "secureUrl": "https://res.cloudinary.com/...", "width": 2100, "height": 900, "format": "webp", "bytes": 184320, "altText": "Desk with a laptop" } }
 ```
+
+The server reads `secure_url`, size, format and bytes from the Cloudinary Admin API, never from the body.
+
+| Problem | Response |
+| --- | --- |
+| No such image on Cloudinary | `404 MEDIA_NOT_FOUND` |
+| Asset outside `CLOUDINARY_ROOT_FOLDER` | `400 VALIDATION_ERROR` (the asset is left alone) |
+| Not an image, not jpg/png/webp/avif, or over 5 MB | `400 VALIDATION_ERROR`, and the asset is deleted from Cloudinary |
+| Already in the library | `409 MEDIA_EXISTS` |
+
+`altText` is optional (trimmed, at most 300 characters, default `""`).
+
+`GET /api/v1/admin/media?page=1&limit=24` (limit 1–100, default 24) lists newest first, with `meta` and where each image is used:
+
+```json
+{ "success": true, "data": [ { "id": 42, "cloudinaryPublicId": "portfolio/desk-setup", "secureUrl": "https://res.cloudinary.com/...", "width": 2100, "height": 900, "format": "webp", "bytes": 184320, "altText": "Desk with a laptop", "createdAt": "2026-12-19T10:00:00.000Z", "usedIn": { "ownerPhoto": false, "postCovers": [{ "id": 7, "title": "Kyoto" }], "projects": [], "postBlocks": [{ "postId": 9, "title": "My desk" }] } } ], "meta": { "page": 1, "limit": 24, "total": 1 } }
+```
+
+- `PATCH /api/v1/admin/media/:id` with `{ "altText": "..." }` → `200` with the item (without `usedIn`), or `404 MEDIA_NOT_FOUND`.
+- `DELETE /api/v1/admin/media/:id` → `200 { "deleted": true }`. Used in a post block → `409 MEDIA_IN_USE`. Owner photo, covers and project images using it are cleared. The Cloudinary asset is deleted afterwards; if that fails, the server logs it and still answers `200`.
 
 See [database.md](database.md#image-uploads-cloudinary) for the full upload flow.
 
