@@ -21,16 +21,22 @@ export class ApiError extends Error {
   }
 }
 
-interface RequestOptions {
+export type HttpMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
+
+export interface RequestOptions {
   signal?: AbortSignal;
-  method?: 'GET' | 'POST';
+  method?: HttpMethod;
   body?: unknown;
+  /** Extra headers, e.g. the admin CSRF header. */
+  headers?: Record<string, string>;
+  /** The admin client sends `include` (docs/auth.md#cookies); the fetch default otherwise. */
+  credentials?: RequestCredentials;
 }
 
 /** Sends one request to `/api/v1<path>` and returns the success envelope; throws ApiError otherwise. */
 async function request<T>(path: string, options: RequestOptions = {}): Promise<ApiSuccess<T>> {
   const { signal, method = 'GET', body: payload } = options;
-  const headers: Record<string, string> = { Accept: 'application/json' };
+  const headers: Record<string, string> = { ...options.headers, Accept: 'application/json' };
   if (payload !== undefined) headers['Content-Type'] = 'application/json';
 
   let response: Response;
@@ -40,6 +46,7 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<A
       headers,
       body: payload === undefined ? undefined : JSON.stringify(payload),
       signal,
+      credentials: options.credentials,
     });
   } catch (error) {
     if (error instanceof DOMException && error.name === 'AbortError') throw error;
@@ -78,4 +85,9 @@ export async function apiGetPage<T>(
 /** POSTs a JSON body to `/api/v1<path>` and returns `data`; throws ApiError on any failure. */
 export async function apiPost<T>(path: string, body: unknown): Promise<T> {
   return (await request<T>(path, { method: 'POST', body })).data;
+}
+
+/** Sends any request to `/api/v1<path>` and returns `data`; throws ApiError on any failure. */
+export async function apiRequest<T>(path: string, options: RequestOptions = {}): Promise<T> {
+  return (await request<T>(path, options)).data;
 }

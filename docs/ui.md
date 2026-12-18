@@ -404,8 +404,8 @@ Lazy-loading and responsive `srcset` rules: **TBD**.
 
 The admin area sits behind the secret route (see [database.md](database.md#admin-access)). It reuses the public tokens and components.
 
-- **Password page:** a single centred card with one password field, an error state and a lockout message.
-- **Admin shell:** a side navigation for Posts, Categories, Profile, Media and Subscribers, with a top bar for logout. Exact look **TBD**.
+- **Password page:** a single centred card with one password field, an error state and a lockout message. Built: `client/src/admin/pages/password-page.tsx`.
+- **Admin shell:** a side navigation for Dashboard, Posts, Categories, Media, Profile and Subscribers, with a top bar for the owner's name and logout. Built with a provisional look (`client/src/admin/components/admin-shell.tsx`): a 240px white side nav with the active item as an `accent-600` pill, collapsing to a scrolling row under `md`. Final look **TBD**.
 - **Data tables:** shadcn Table (TanStack Table **TBD**) for posts, subscribers and media, with search, FilterPills, status Badges (Draft / Published) and row actions.
 - **Forms:** shadcn Form with react-hook-form and the same Zod schemas the API uses, imported from `shared/src/validators`, built from the Input spec above. The post editor has a reorderable block list and an image picker that uploads to Cloudinary.
 - **Stat cards:** published posts, drafts, journal entries and active subscribers, built on BentoCard.

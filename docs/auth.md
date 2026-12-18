@@ -46,6 +46,13 @@ Built in `server/src/lib/auth-cookies.ts`. `Secure` is set only when `NODE_ENV=p
 
 The browser sends the cookies automatically on every admin request. The React client uses `fetch` with `credentials: "include"`.
 
+**Client flow** (`client/src/admin/lib/admin-api.ts`, `adminRequest`):
+
+- Every admin call goes through `adminRequest`. On `POST`, `PUT`, `PATCH` and `DELETE` it copies the `admin_csrf` cookie into `X-CSRF-Token`.
+- On a `401` (except from login and refresh) it calls `POST /auth/refresh` once and retries the request once. Requests that fail together share one refresh, because the server rotates the token and a second refresh with the old one would look like reuse.
+- If the refresh or the retry fails, it tells the session listeners. `useSessionExpiredHandler` then clears every cached admin query and marks the owner as logged out, so the password page shows.
+- The session itself is the TanStack Query key `['admin', 'me']` (`useAdminSession`): the owner, or `null` when logged out. Logout (`useLogout`) clears the same state after the server answers; a `401` there counts as already logged out.
+
 ### CSRF
 
 State-changing admin requests (`POST`, `PUT`, `PATCH`, `DELETE`) also send the CSRF token in the `X-CSRF-Token` header (double-submit pattern). The server checks that the header matches the `admin_csrf` cookie in constant time (`requireCsrf`, `server/src/middleware/csrf.ts`); a missing or different value gets `403 CSRF_INVALID`. A new CSRF token is issued on every login and refresh.
