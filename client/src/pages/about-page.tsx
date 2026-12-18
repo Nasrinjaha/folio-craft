@@ -1,8 +1,8 @@
 // About (/about): intro with photo and facts, "My story", the journal filtered by kind, and a
 // newsletter band (docs/ui.md#pages). The journal filter lives in the URL: ?category=<kind>&page=<n>.
-import { useRef } from 'react';
+import { useEffect, useRef } from 'react';
 import type { ReactNode } from 'react';
-import { useSearchParams } from 'react-router';
+import { useLocation, useSearchParams } from 'react-router';
 
 import { AboutIntro } from '@/components/about/about-intro';
 import { IntroSkeleton, StorySkeleton } from '@/components/about/about-skeletons';
@@ -54,6 +54,13 @@ export default function AboutPage() {
   const { category, page } = readListParams(searchParams);
   const journalRef = useRef<HTMLElement>(null);
   const reducedMotion = usePrefersReducedMotion();
+  const { hash, key } = useLocation();
+
+  // Links to /about#journal (the post page's "Back to journal", journal pagination) land on the
+  // journal: the router doesn't scroll to hashes by itself.
+  useEffect(() => {
+    if (hash === '#journal') journalRef.current?.scrollIntoView({ block: 'start' });
+  }, [hash, key]);
 
   // All three requests start on the first render, in parallel.
   const profile = useProfile();

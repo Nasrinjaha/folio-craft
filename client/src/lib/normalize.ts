@@ -2,11 +2,14 @@
 // UI must not crash if a response arrives empty or partial: missing lists become [], missing nullable
 // fields become null, and items too broken to render are dropped.
 import type {
+  BlockType,
   CategoryWithCount,
   ExperienceItem,
   MediaImage,
   PaginationMeta,
+  PostBlockItem,
   PostCard,
+  PostDetail,
   ProfileFactItem,
   ProjectItem,
   PublicProfile,
@@ -191,4 +194,30 @@ export function normalizeMeta(
     limit: Math.max(1, num(meta.limit, fallback.limit)),
     total: Math.max(0, num(meta.total, fallback.count)),
   };
+}
+
+const BLOCK_TYPES = new Set<BlockType>(['P', 'H2', 'PRE', 'QUOTE', 'IMAGE']);
+
+function block(item: UnknownRecord & { id: number }): PostBlockItem | null {
+  const blockType = item.blockType;
+  if (typeof blockType !== 'string' || !BLOCK_TYPES.has(blockType as BlockType)) return null;
+  const type = blockType as BlockType;
+  const content = strOrNull(item.content);
+
+  if (type === 'IMAGE') {
+    const media = image(item.media);
+    return media ? { id: item.id, blockType: type, content: content?.trim() || null, media } : null;
+  }
+  // Text blocks keep their whitespace (PRE needs it) but must have something to show.
+  if (!content || content.trim() === '') return null;
+  return { id: item.id, blockType: type, content, media: null };
+}
+
+/** A usable PostDetail, or null when there is no post to show. Broken blocks are dropped. */
+export function normalizePostDetail(data: unknown): PostDetail | null {
+  if (!hasId(data)) return null;
+  const card = post(data);
+  if (!card) return null;
+  const blocks = listOf(data.blocks, block).filter((item): item is PostBlockItem => item !== null);
+  return { ...card, blocks };
 }

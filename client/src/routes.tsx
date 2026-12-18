@@ -29,6 +29,11 @@ export const routes: RouteObject[] = [
     ErrorBoundary: RouteError,
     lazy: async () => ({ Component: (await import('./pages/about-page')).default }),
   },
+  {
+    path: '/posts/:slug',
+    ErrorBoundary: RouteError,
+    lazy: async () => ({ Component: (await import('./pages/post-page')).default }),
+  },
   ...devRoutes,
   { path: '*', Component: NotFoundPage },
 ];

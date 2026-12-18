@@ -1,13 +1,15 @@
 // Data hooks for the public API. Query keys: ['profile'], ['posts', params],
-// ['posts', 'page', params], ['categories', section].
+// ['posts', 'page', params], ['categories', section], ['post', slug], ['post', slug, 'related'].
 import { useQuery } from '@tanstack/react-query';
 import type { UseQueryResult } from '@tanstack/react-query';
 
+import { postSlugParamsSchema } from '@my-portfolio/shared';
 import type {
   CategoryWithCount,
   ListPostsQuery,
   PaginationMeta,
   PostCard,
+  PostDetail,
   PublicProfile,
 } from '@my-portfolio/shared';
 
@@ -15,6 +17,7 @@ import { ApiError, apiGet, apiGetPage } from '@/lib/api';
 import {
   normalizeCategories,
   normalizeMeta,
+  normalizePostDetail,
   normalizePosts,
   normalizeProfile,
 } from '@/lib/normalize';
@@ -85,5 +88,36 @@ export function useCategories(
     queryKey: ['categories', section],
     queryFn: async ({ signal }) =>
       normalizeCategories(await apiGet<unknown>(`/categories?section=${section}`, { signal })),
+  });
+}
+
+/** The same slug rule the API applies (shared schema), so a malformed slug never hits the server. */
+export function isValidSlug(slug: string | undefined): slug is string {
+  return slug !== undefined && postSlugParamsSchema.shape.slug.safeParse(slug).success;
+}
+
+/** GET /api/v1/posts/:slug. Missing, draft or unusable → ApiError 404 POST_NOT_FOUND. */
+export function usePost(slug: string | undefined): UseQueryResult<PostDetail, ApiError> {
+  return useQuery<PostDetail, ApiError>({
+    queryKey: ['post', slug],
+    enabled: isValidSlug(slug),
+    queryFn: async ({ signal }) => {
+      const data = await apiGet<unknown>(`/posts/${encodeURIComponent(slug ?? '')}`, { signal });
+      const post = normalizePostDetail(data);
+      if (!post) throw new ApiError(404, 'POST_NOT_FOUND', 'Post not found');
+      return post;
+    },
+  });
+}
+
+/** GET /api/v1/posts/:slug/related: up to 3 posts of the same type. */
+export function useRelatedPosts(slug: string | undefined): UseQueryResult<PostCard[], ApiError> {
+  return useQuery<PostCard[], ApiError>({
+    queryKey: ['post', slug, 'related'],
+    enabled: isValidSlug(slug),
+    queryFn: async ({ signal }) =>
+      normalizePosts(
+        await apiGet<unknown>(`/posts/${encodeURIComponent(slug ?? '')}/related`, { signal }),
+      ),
   });
 }

@@ -1,7 +1,7 @@
 import { Button } from '@/components/core/button';
 import { SectionTitle } from '@/components/content/section-title';
 
-/** Shown for any path without a page yet (including /posts/:slug, /blog and /about for now). */
+/** Shown for any path that matches no route. */
 export default function NotFoundPage() {
   return (
     <main className="mx-auto flex w-full max-w-container animate-fade-up flex-col items-start gap-8 px-6 py-section">
