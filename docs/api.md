@@ -111,7 +111,8 @@ Both must be whole numbers of at least 1; anything else (including `limit` over 
 | `PROFILE_NOT_FOUND`     | 404    | `GET /api/v1/profile` when no owner row exists yet.          |
 | `RECORD_NOT_FOUND`      | 404    | A profile-list item doesn't exist; also Prisma `P2025`.      |
 | `SLUG_TAKEN`            | 409    | Another post already uses that slug.                         |
-| `CATEGORY_HAS_POSTS`    | 409    | Deleting a category that still has posts.                    |
+| `CATEGORY_IN_USE`       | 409    | Deleting a category that still has posts (drafts included).  |
+| `CATEGORY_EXISTS`       | 409    | A category with that name (ignoring case) already exists in that section. Has `details` on `name`. |
 | `MEDIA_IN_USE`          | 409    | Deleting an image still used in a post block. The message names the posts. |
 | `MEDIA_EXISTS`          | 409    | `POST /admin/media` with a `publicId` already in the library. |
 | `CONFLICT`              | 409    | Any other unique-constraint clash (Prisma `P2002`).          |
@@ -397,10 +398,12 @@ Positions come from the array order.
 
 | Method   | Path                     | Notes                                     |
 | -------- | ------------------------ | ----------------------------------------- |
-| `GET`    | `/admin/categories`      | All categories.                           |
-| `POST`   | `/admin/categories`      | Create.                                   |
-| `PATCH`  | `/admin/categories/:id`  | Update.                                   |
-| `DELETE` | `/admin/categories/:id`  | `409 CATEGORY_HAS_POSTS` if it still has posts. |
+| `GET`    | `/admin/categories?section=BLOG\|JOURNAL` | All categories (or one section), ordered by section then name, with `postCount` counting **all** posts, drafts included (`AdminCategory`). |
+| `POST`   | `/admin/categories`      | Create: `{ "name", "section" }` → `201`. |
+| `PATCH`  | `/admin/categories/:id`  | **Rename only**: `{ "name" }`. A `section` in the body → `400` ("Section can't be changed"): it is part of the composite foreign key from post. |
+| `DELETE` | `/admin/categories/:id`  | `200 { "deleted": true }`; `409 CATEGORY_IN_USE` if it still has posts. |
+
+`name` is trimmed, runs of spaces are collapsed, 1–40 characters (`categoryNameSchema`). Names are unique per section **ignoring case**: "travel" next to "Travel" in Journal → `409 CATEGORY_EXISTS` with `details: [{ "path": ["name"], "message": "A Journal category with that name already exists" }]`; the same name in the other section is fine. Unknown id → `404 CATEGORY_NOT_FOUND`. Renaming changes the name the public `?category=` filter matches, so old filter links stop matching (categories have no slug).
 
 ```http
 DELETE /api/v1/admin/categories/3
@@ -408,7 +411,7 @@ X-CSRF-Token: ...
 ```
 
 ```json
-{ "success": false, "error": { "code": "CATEGORY_HAS_POSTS", "message": "This category still has posts" } }
+{ "success": false, "error": { "code": "CATEGORY_IN_USE", "message": "This category still has 2 posts. Move them to another category or delete them first." } }
 ```
 
 ### Profile

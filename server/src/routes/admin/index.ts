@@ -3,6 +3,7 @@
 import { Router } from 'express';
 
 import { authRouter } from './auth.js';
+import { adminCategoriesRouter } from './categories.js';
 import { mediaRouter } from './media.js';
 
 export const adminRouter: Router = Router();
@@ -14,3 +15,4 @@ adminRouter.use((_req, res, next) => {
 
 adminRouter.use('/auth', authRouter);
 adminRouter.use('/media', mediaRouter);
+adminRouter.use('/categories', adminCategoriesRouter);

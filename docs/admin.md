@@ -91,7 +91,8 @@ Saving a post with new fields and blocks writes both in one transaction (see [da
 | **API** | `GET /admin/categories`, `POST /admin/categories`, `PATCH /admin/categories/:id`, `DELETE /admin/categories/:id` |
 | **Shows** | Categories grouped by section (Blog, Journal), with post counts. Add, rename and delete. |
 | **Empty state** | A section with no categories: "No categories yet" and an add button. |
-| **Error states** | Name already used in that section (`409`): inline error. Delete a category with posts (`409 CATEGORY_HAS_POSTS`): the dialog explains that its posts must be moved or deleted first, and shows how many there are. |
+| **Error states** | Name already used in that section, ignoring case (`409 CATEGORY_EXISTS`): inline error under the name. Delete a category with posts (`409 CATEGORY_IN_USE`): the dialog explains that its posts must be moved or deleted first, and shows how many there are (drafts included); its Delete button is disabled. |
+| **Built** | `client/src/admin/pages/categories-page.tsx`: Blog / Journal tabs (the tab is kept in `?section=journal`), a table with post counts, Add and Rename in one dialog (`components/categories/category-form-dialog.tsx`; the section is shown but can't change), Delete through `ConfirmDialog`. Every create, rename and delete shows a top-right toast: success, or the error message. Hooks: `hooks/use-categories.ts`. |
 
 ### Profile
 

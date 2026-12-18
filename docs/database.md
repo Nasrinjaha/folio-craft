@@ -323,7 +323,7 @@ Prisma can't express these, so they are written by hand in the migration SQL.
 - A composite foreign key `post (category_id, post_type) → category (id, section)`, so a post's type always matches its category's section. This needs a unique constraint on `category (id, section)` and one shared `Section` enum for both columns. Prisma can express this one (a relation on two fields, with `onUpdate: Restrict`), so it lives in `schema.prisma`, not the hand-written SQL; see [database-setup.md](database-setup.md).
 - Unique `(post_id, position)` on `post_block`.
 - Unique `(owner_id, position)` on `story_paragraph`.
-- Unique `(name, section)` on `category`.
+- Unique `(name, section)` on `category`, plus a hand-written unique index on `(lower(name), section)` (migration `20261219150000_category_name_case_insensitive`), so names are unique ignoring case: the public `?category=` filter matches names case-insensitively. A category's `section` never changes (the composite foreign key from post); the admin API only renames.
 - Unique `name` on `skill`.
 
 **Case-insensitive emails:** `site_owner.email` and `subscriber.email` use the `citext` type, so uniqueness ignores case.

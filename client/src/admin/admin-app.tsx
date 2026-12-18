@@ -9,6 +9,7 @@ import { Toaster } from '@/components/ui/sonner';
 
 import { AdminShell } from './components/admin-shell';
 import { useAdminSession, useSessionExpiredHandler } from './hooks/use-admin-session';
+import { CategoriesPage } from './pages/categories-page';
 import { MediaPage } from './pages/media-page';
 import { PasswordPage } from './pages/password-page';
 import { AdminPlaceholderPage } from './pages/placeholder-page';
@@ -19,11 +20,6 @@ const SECTIONS = [
     path: 'posts',
     title: 'Posts',
     description: 'Blog posts and journal entries, with filters, status badges and the post editor.',
-  },
-  {
-    path: 'categories',
-    title: 'Categories',
-    description: 'Categories for the blog and the journal, with post counts.',
   },
   {
     path: 'profile',
@@ -83,6 +79,7 @@ export default function AdminApp({ basePath }: AdminAppProps) {
               />
             }
           />
+          <Route path="categories" element={<CategoriesPage />} />
           <Route path="media" element={<MediaPage />} />
           {SECTIONS.map((section) => (
             <Route

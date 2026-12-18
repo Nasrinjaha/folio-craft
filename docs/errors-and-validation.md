@@ -101,7 +101,7 @@ An issue whose path matches no field (or has an empty path) is shown as a form-l
 
 ### Expected errors: `AppError`
 
-Services throw `AppError(status, code, message)` for failures they expect: not found, conflict, locked, forbidden. Its message is written to be safe to show the client.
+Services throw `AppError(status, code, message, details?)` for failures they expect: not found, conflict, locked, forbidden. Its message is written to be safe to show the client. The optional `details` (same shape as validation details) ties a conflict to a form field, e.g. `409 CATEGORY_EXISTS` with `[{ path: ['name'], message }]`, so the client shows it under that field.
 
 ```ts
 throw new AppError(404, 'POST_NOT_FOUND', 'Post not found');
@@ -114,7 +114,7 @@ One Express error-handling middleware, registered after all routes, turns every 
 | Error                              | Status | Response `code` / `message`                    |
 | ---------------------------------- | ------ | ---------------------------------------------- |
 | Validation error from `validate`   | 400    | `VALIDATION_ERROR`, with `details`             |
-| `AppError`                         | its own | its own `code` and `message`                  |
+| `AppError`                         | its own | its own `code` and `message`, plus `details` when set |
 | Prisma `P2002` (unique constraint) | 409    | `CONFLICT`, generic message                    |
 | Prisma `P2025` (record not found)  | 404    | `RECORD_NOT_FOUND`, generic message            |
 | Malformed JSON body                | 400    | `VALIDATION_ERROR`, generic message            |
