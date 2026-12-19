@@ -139,10 +139,11 @@ Editor behaviour:
 | | |
 | --- | --- |
 | **Route** | `<admin>/subscribers` |
-| **API** | `GET /admin/subscribers` (search, pagination), `PATCH /admin/subscribers/:id`, `GET /admin/subscribers/export` |
-| **Shows** | A table with email, sign-up source, sign-up date and active status. Deactivate a subscriber; export the list as CSV. |
+| **API** | `GET /admin/subscribers` (search, filters, pagination, counts), `PATCH /admin/subscribers/:id`, `GET /admin/subscribers/export` |
+| **Shows** | "N active of M subscribers", a table with email, sign-up source, sign-up date and an Active / Inactive badge. Deactivate or reactivate a subscriber; export the list as CSV. |
 | **Empty state** | No subscribers: "No subscribers yet". Search matches nothing: "No subscribers match". |
 | **Error states** | List fails: inline error with retry. Export fails: error toast. |
+| **Built** | `client/src/admin/pages/subscribers-page.tsx` with `components/subscribers/subscribers-table.tsx` and `hooks/use-admin-subscribers.ts`. Filters live in the URL (`?q=&active=true&source=blog&page=2`): a debounced email search, All / Active / Inactive, a source filter, Clear filters. Deactivate / Reactivate act at once with a toast (no confirm: it's reversible, nothing is deleted). **Export CSV** downloads every subscriber matching the current search and filters, across all pages; when filtered it says how many ("Export 37 subscribers"), and it's disabled when nothing matches. The download goes through `adminDownload` (`lib/admin-api.ts`), so an expired access token is refreshed first. |
 
 ### Account
 

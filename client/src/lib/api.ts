@@ -34,7 +34,10 @@ export interface RequestOptions {
 }
 
 /** Sends one request to `/api/v1<path>` and returns the success envelope; throws ApiError otherwise. */
-async function request<T>(path: string, options: RequestOptions = {}): Promise<ApiSuccess<T>> {
+async function request<T, M extends PaginationMeta = PaginationMeta>(
+  path: string,
+  options: RequestOptions = {},
+): Promise<ApiSuccess<T, M>> {
   const { signal, method = 'GET', body: payload } = options;
   const headers: Record<string, string> = { ...options.headers, Accept: 'application/json' };
   if (payload !== undefined) headers['Content-Type'] = 'application/json';
@@ -53,9 +56,9 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<A
     throw new ApiError(0, 'NETWORK_ERROR', 'Could not reach the server');
   }
 
-  let body: ApiResponse<T> | null;
+  let body: ApiResponse<T, M> | null;
   try {
-    body = (await response.json()) as ApiResponse<T>;
+    body = (await response.json()) as ApiResponse<T, M>;
   } catch {
     body = null;
   }
@@ -93,10 +96,10 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
 }
 
 /** Like apiRequest, but keeps the pagination `meta` (undefined if the server left it out). */
-export async function apiRequestPage<T>(
+export async function apiRequestPage<T, M extends PaginationMeta = PaginationMeta>(
   path: string,
   options: RequestOptions = {},
-): Promise<{ data: T; meta: PaginationMeta | undefined }> {
-  const { data, meta } = await request<T>(path, options);
+): Promise<{ data: T; meta: M | undefined }> {
+  const { data, meta } = await request<T, M>(path, options);
   return { data, meta };
 }

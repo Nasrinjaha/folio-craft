@@ -120,7 +120,7 @@ Both must be whole numbers of at least 1; anything else (including `limit` over 
 | `RATE_LIMITED`          | 429    | Too many requests from this IP.                              |
 | `INTERNAL_ERROR`        | 500    | Anything unexpected.                                         |
 
-Codes already implemented: `NOT_FOUND`, `PROFILE_NOT_FOUND`, `POST_NOT_FOUND`, `SLUG_TAKEN` (with `details` on `slug`), `RATE_LIMITED`, `CONFLICT`, `RECORD_NOT_FOUND`, `VALIDATION_ERROR` (with `details`, and for malformed JSON) and `INTERNAL_ERROR`. The other specific codes beyond those in the spec are proposals; adjust them as the code is written, and keep this table in sync.
+Codes already implemented: `NOT_FOUND`, `PROFILE_NOT_FOUND`, `POST_NOT_FOUND`, `SLUG_TAKEN` (with `details` on `slug`), `RATE_LIMITED`, `CONFLICT`, `RECORD_NOT_FOUND`, `SUBSCRIBER_NOT_FOUND`, `VALIDATION_ERROR` (with `details`, and for malformed JSON) and `INTERNAL_ERROR`. The other specific codes beyond those in the spec are proposals; adjust them as the code is written, and keep this table in sync.
 
 ## Structure
 
@@ -559,9 +559,23 @@ See [database.md](database.md#image-uploads-cloudinary) for the full upload flow
 
 | Method  | Path                          | Notes                          |
 | ------- | ----------------------------- | ------------------------------ |
-| `GET`   | `/admin/subscribers`          | Search (`q`) and pagination.   |
-| `PATCH` | `/admin/subscribers/:id`      | Deactivate (`isActive: false`). |
-| `GET`   | `/admin/subscribers/export`   | CSV download (not JSON).       |
+| `GET`   | `/admin/subscribers`          | Search, filters and pagination, newest first. |
+| `PATCH` | `/admin/subscribers/:id`      | Deactivate or reactivate (`isActive`). No `DELETE`: rows are never removed. |
+| `GET`   | `/admin/subscribers/export`   | CSV download (not JSON), with the same filters. |
+
+All three are scoped to the logged-in owner and need an admin session; the `PATCH` also needs `X-CSRF-Token`.
+
+**List query** (`listSubscribersQuerySchema`, `shared/src/validators/subscribers.ts`): `q` (part of the email, case-insensitive, ≤ 100), `active` (`true` or `false`), `source` (`BLOG`, `POST` or `ABOUT`), `page` (≥ 1, default 1), `limit` (1–100, default 25). Ordered by `subscribedAt` descending, then `id` descending.
+
+```json
+{
+  "success": true,
+  "data": [{ "id": 88, "email": "reader@example.com", "source": "BLOG", "subscribedAt": "2026-12-01T09:30:00.000Z", "isActive": true }],
+  "meta": { "page": 1, "limit": 25, "total": 37, "counts": { "all": 240, "active": 212 } }
+}
+```
+
+`meta.total` counts the subscribers matching the filters; `meta.counts` covers the whole list whatever the filters (`SubscribersMeta`). Items are `AdminSubscriber` and never include `ownerId`.
 
 ```http
 PATCH /api/v1/admin/subscribers/88
@@ -572,10 +586,12 @@ X-CSRF-Token: ...
 ```
 
 ```json
-{ "success": true, "data": { "id": 88, "email": "reader@example.com", "isActive": false } }
+{ "success": true, "data": { "id": 88, "email": "reader@example.com", "source": "BLOG", "subscribedAt": "2026-12-01T09:30:00.000Z", "isActive": false } }
 ```
 
-The export responds with `Content-Type: text/csv` and `Content-Disposition: attachment; filename="subscribers.csv"`. Columns: TBD.
+The `PATCH` body is exactly `{ "isActive": boolean }`; any other key is `400`. An id that isn't the owner's is `404 SUBSCRIBER_NOT_FOUND`.
+
+The export takes the list's `q`, `active` and `source` (no paging: every matching row) and responds with `Content-Type: text/csv; charset=utf-8`, `Content-Disposition: attachment; filename="subscribers-YYYY-MM-DD.csv"` and `Cache-Control: no-store`. Columns: `email,source,subscribedAt,isActive` (ISO 8601 UTC, `true`/`false`), in list order. The file starts with a UTF-8 BOM, uses CRLF line ends and is escaped as in [security.md](security.md#escaping-user-generated-content). Errors (`401`, `400`) are still the JSON envelope.
 
 ### Stats
 
