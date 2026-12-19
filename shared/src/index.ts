@@ -1,6 +1,7 @@
 // Shared types and Zod schemas used by both server and client.
 export type * from './admin-posts.js';
 export type * from './admin-profile.js';
+export type * from './admin-stats.js';
 export type * from './api.js';
 export type * from './auth.js';
 export type * from './media.js';

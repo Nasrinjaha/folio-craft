@@ -16,6 +16,7 @@ import type {
 import { ApiError } from '@/lib/api';
 
 import { adminRequest, adminRequestPage } from '../lib/admin-api';
+import { statsKey } from './use-admin-stats';
 import { categoriesKey } from './use-categories';
 import { mediaKey } from './use-media';
 
@@ -85,7 +86,7 @@ export function useAdminPost(id: number | null) {
   });
 }
 
-/** After any write: lists, category counts and image usage may all have changed. */
+/** After any write: lists, category counts, image usage and dashboard counts may all have changed. */
 function useInvalidateAfterWrite() {
   const queryClient = useQueryClient();
   return (post?: AdminPostDetail) => {
@@ -94,6 +95,7 @@ function useInvalidateAfterWrite() {
       queryClient.invalidateQueries({ queryKey: [...postsKey, 'list'] }),
       queryClient.invalidateQueries({ queryKey: categoriesKey }),
       queryClient.invalidateQueries({ queryKey: mediaKey }),
+      queryClient.invalidateQueries({ queryKey: statsKey }),
     ]);
   };
 }

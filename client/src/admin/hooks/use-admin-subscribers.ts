@@ -8,6 +8,7 @@ import type { AdminSubscriber, SubscriberSource, SubscribersMeta } from '@my-por
 import { ApiError } from '@/lib/api';
 
 import { adminDownload, adminRequest, adminRequestPage } from '../lib/admin-api';
+import { statsKey } from './use-admin-stats';
 
 export const subscribersKey = ['admin', 'subscribers'] as const;
 
@@ -68,6 +69,7 @@ export function useSetSubscriberActive() {
       toast.success(subscriber.isActive ? 'Subscriber reactivated' : 'Subscriber deactivated', {
         description: subscriber.email,
       });
+      void queryClient.invalidateQueries({ queryKey: statsKey });
       return queryClient.invalidateQueries({ queryKey: subscribersKey });
     },
     onError: (error, { isActive }) => {

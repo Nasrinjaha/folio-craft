@@ -10,6 +10,7 @@ import { Toaster } from '@/components/ui/sonner';
 import { AdminShell } from './components/admin-shell';
 import { useAdminSession, useSessionExpiredHandler } from './hooks/use-admin-session';
 import { CategoriesPage } from './pages/categories-page';
+import { DashboardPage } from './pages/dashboard-page';
 import { MediaPage } from './pages/media-page';
 import { PasswordPage } from './pages/password-page';
 import { PostEditorPage } from './pages/post-editor-page';
@@ -55,15 +56,7 @@ export default function AdminApp({ basePath }: AdminAppProps) {
     content = (
       <Routes>
         <Route path={basePath} element={<AdminShell basePath={basePath} owner={session.data} />}>
-          <Route
-            index
-            element={
-              <AdminPlaceholderPage
-                title="Dashboard"
-                description="Stat cards for published posts, drafts, journal entries and active subscribers, plus your recent posts."
-              />
-            }
-          />
+          <Route index element={<DashboardPage />} />
           <Route path="posts" element={<PostsPage />} />
           <Route path="posts/new" element={<PostEditorPage />} />
           <Route path="posts/:id" element={<PostEditorPage />} />

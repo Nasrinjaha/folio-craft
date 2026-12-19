@@ -51,10 +51,11 @@ All pages sit inside the admin shell (side navigation and top bar; `client/src/a
 | | |
 | --- | --- |
 | **Route** | `<admin>` (logged in) |
-| **API** | `GET /admin/stats`, `GET /admin/posts?sort=updatedAt&limit=5` |
-| **Shows** | Stat cards for published posts, drafts, journal entries and active subscribers, plus recent posts linking to the editor. |
+| **API** | `GET /admin/stats` (counts and recently edited posts in one call) |
+| **Shows** | Quick actions (New blog post, New journal entry, Upload image), stat cards for published blog posts, published journal entries, drafts, active subscribers and new subscribers in the last 30 days, then the 5 most recently edited posts linking to the editor. |
 | **Empty state** | No posts yet: zero counts and a "Write your first post" button. |
-| **Error states** | Stats or posts fail to load: the affected card shows an error with a retry button; the rest of the page still works. |
+| **Error states** | Stats fail to load: one error with a retry button in place of the cards and recent posts; the quick actions above still work. |
+| **Built** | `client/src/admin/pages/dashboard-page.tsx` with `hooks/use-admin-stats.ts` (key `['admin', 'stats']`). Stat cards are `BentoCard`s in an auto-fit grid (blue, sky, steel, white, wash); Drafts links to `posts?status=draft` and Active subscribers to `subscribers?active=true`. Recently edited is a white `BentoCard` with "All posts" as its action; each row shows the title (to `posts/:id`), type, a Draft / Published badge and the edit date. Loading shows skeleton cards of the same size. Post writes (`use-admin-posts.ts`) and subscriber changes (`use-admin-subscribers.ts`) invalidate the stats, so the numbers are current on return. "New journal entry" opens `posts/new?type=journal`; "Upload image" opens the media library. |
 | **TBD** | More metrics, such as page views. |
 
 ### Posts list
@@ -87,6 +88,7 @@ Saving a post with new fields and blocks writes both in one transaction (see [da
 
 Editor behaviour:
 
+- **Starting type:** a new post is a Blog draft, or a Journal draft when opened as `<admin>/posts/new?type=journal` (the dashboard's "New journal entry").
 - **Slug:** on a new post it follows the title (`slugify` from `shared/src/validators/admin-posts.ts`: accents dropped, lowercase, dashes) until the owner edits the slug; "Make it from the title" turns that back on. A saved post's slug never changes by itself, so existing links keep working. `409 SLUG_TAKEN` appears under the slug field.
 - **Type change:** clears the category (categories belong to one section), and clears the location (to Blog) or the featured flag (to Journal).
 - **Actions:** a draft shows **Save draft** and **Publish**; a published post shows **Save changes** and **Unpublish**. Publish and Unpublish also save the form's current changes, in the same request. On a new post, Publish first creates the draft (`POST`) and then publishes it (`PATCH`); if only the second step fails, the post stays as a saved draft and a toast says so. After the first save the URL becomes `<admin>/posts/:id`.

@@ -2,7 +2,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { ArrowLeft, Eye, Loader2, Trash2 } from 'lucide-react';
 import { useCallback, useState } from 'react';
 import { FormProvider, useForm } from 'react-hook-form';
-import { useNavigate, useParams, useResolvedPath } from 'react-router';
+import { useNavigate, useParams, useResolvedPath, useSearchParams } from 'react-router';
 import { toast } from 'sonner';
 
 import { createPostBodySchema } from '@my-portfolio/shared';
@@ -115,9 +115,12 @@ interface PostEditorProps {
 
 function PostEditor({ post, postsHref }: PostEditorProps) {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  // A new post can start as a journal entry: <admin>/posts/new?type=journal (dashboard action).
+  const startType = searchParams.get('type')?.toLowerCase() === 'journal' ? 'JOURNAL' : 'BLOG';
   const form = useForm<PostFormValues, unknown, CreatePostInput>({
     resolver: zodResolver(createPostBodySchema),
-    defaultValues: post ? toFormValues(post) : emptyPostValues(),
+    defaultValues: post ? toFormValues(post) : emptyPostValues(startType),
   });
   const create = useCreatePost();
   const update = useUpdatePost();
