@@ -63,7 +63,7 @@ Dependencies point down: pages use feature components, feature components use UI
 | Folder                   | Contents                                                                                   |
 | ------------------------ | ------------------------------------------------------------------------------------------ |
 | `/shared/src/validators` | Zod schemas for request bodies, params and queries. The server validates requests with them; the admin forms use them with react-hook-form. |
-| `/shared/src`            | Types used by both sides, such as API response shapes. Request types are inferred from the schemas with `z.infer`, not written by hand. |
+| `/shared/src`            | Types used by both sides, such as API response shapes. Request types are inferred from the schemas with `z.infer`, not written by hand. Also `icons.ts`: `ICON_NAMES`, the stored icon names the API accepts and the client maps to Lucide icons. |
 
 Put a type or schema here when both sides need it; keep side-specific ones in their own package. `shared` must not depend on `client` or `server`, and must not import anything server-only (Prisma, Node APIs), because it is bundled into the client.
 
@@ -72,3 +72,11 @@ Put a type or schema here when both sides need it; keep side-specific ones in th
 - **Files:** kebab-case, e.g. `project-card.tsx`, `auth-middleware.ts`.
 - **Components:** PascalCase, e.g. `ProjectCard`.
 - **Types and interfaces:** PascalCase, e.g. `ProjectResponse`.
+
+## Profile lists
+
+The seven profile lists (social links, facts, story paragraphs, skills, projects, experiences, services) share one implementation instead of seven copies:
+
+- **Server:** `server/src/services/profile-lists/config.ts` defines `ProfileListConfig` (URL name, Prisma model, order column or `null` for automatically sorted lists, select, row → item mapper, create / update schemas, and optional hooks: an image column to check, a unique column to report as `409` on its field, a rule run on the merged row of a `PATCH`). `lists.ts` holds the seven configs (`PROFILE_LISTS`). `service.ts` is the one owner-scoped service (list, create at the end, update, delete, reorder in one transaction), `controllers/admin-profile.ts` builds the handlers and `routes/admin/profile.ts` the router (`profileListRouter(config)`), mounted for each config in `routes/admin/index.ts`. A new list is a new config, not new routes.
+- **Client:** `client/src/admin/lib/profile-lists.ts` (`PROFILE_LIST_UI`) says what differs per list (titles, fields component, default and edit values, row summary, sortable); `components/profile/list-section.tsx` and `item-dialog.tsx` are written once and read it.
+

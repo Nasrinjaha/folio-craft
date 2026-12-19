@@ -21,3 +21,9 @@ export function toMediaImage(media: MediaRow | null): MediaImage | null {
     altText: media.altText,
   };
 }
+
+/** An image as the admin sees it: the public fields plus its id, for pickers and previews. */
+export const adminMediaRefSelect = {
+  id: true,
+  ...mediaImageSelect,
+} satisfies Prisma.MediaSelect;

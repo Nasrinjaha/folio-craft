@@ -52,6 +52,7 @@ export type UpdatePostInput = z.infer<typeof updatePostSchema>;
 - The server's `validate` middleware and the admin forms (react-hook-form with `zodResolver`) import the same schema.
 - Input types come from `z.infer`, never written by hand.
 - Schemas check shape and format. Rules that need the database, such as "the slug is taken", belong in services and return `409` (see [api.md](api.md#error-codes)).
+- A cross-field rule that a partial `PATCH` can't check alone (both fields may not be in the body) is written once as a function returning `ValidationIssue[]` and run twice: inside the create schema, and by the service on the stored row merged with the change, throwing `ValidationError` so it looks like any other `400`. Example: `experienceYearIssues` in `shared/src/validators/admin-profile.ts`.
 
 Client-side validation is for fast feedback only. The server always validates again.
 
