@@ -33,6 +33,7 @@ import { Icon } from '@/components/core/icon';
 import { IconButton } from '@/components/core/icon-button';
 import type { IconButtonVariant } from '@/components/core/icon-button';
 import { Input } from '@/components/forms/input';
+import { MarkdownBlock } from '@/components/post/markdown-block';
 import {
   CardSkeleton,
   CarouselSkeleton,
@@ -110,6 +111,18 @@ function Row({ children }: { children: ReactNode }) {
 function Dark({ children }: { children: ReactNode }) {
   return <div className="flex flex-col gap-6 rounded-xl bg-dark p-8">{children}</div>;
 }
+
+// Covers every element the Markdown renderer styles; the unsafe link and the image must not render.
+const MARKDOWN_SAMPLE = [
+  '### A small heading',
+  'Text with **bold**, *italic*, `inline code`, a [safe link](https://example.com) and an [unsafe one](javascript:alert(1)).',
+  '- First item\n- Second item with **bold**\n  1. Nested ordered\n  2. Another',
+  '| Layer | Tool |\n| --- | --- |\n| Client | React 19 |\n| Server | Express 5 |',
+  '```ts\nconst answer = 42;\n```',
+  '> A quote inside Markdown.',
+  '![never shown](https://example.com/x.png)',
+  '<script>alert(1)</script>',
+].join('\n\n');
 
 export default function ComponentsPage() {
   const [activeCategory, setActiveCategory] = useState('All');
@@ -349,6 +362,12 @@ export default function ComponentsPage() {
           <CarouselSkeleton />
         </div>
         <StoryGridSkeleton />
+      </Section>
+
+      <Section title="MarkdownBlock (provisional prose)">
+        <div className="max-w-[680px]">
+          <MarkdownBlock content={MARKDOWN_SAMPLE} />
+        </div>
       </Section>
     </main>
   );

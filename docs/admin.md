@@ -62,10 +62,11 @@ All pages sit inside the admin shell (side navigation and top bar; `client/src/a
 | | |
 | --- | --- |
 | **Route** | `<admin>/posts` |
-| **API** | `GET /admin/posts` (filters: `status`, `type`, `category`, search; paginated), `GET /admin/categories`, `DELETE /admin/posts/:id` |
-| **Shows** | A table of blog posts and journal entries with title, type, category, status badge (Draft / Published), published date and row actions (edit, preview, delete). |
+| **API** | `GET /admin/posts` (filters: `status`, `type`, `categoryId`, `q` title search; paginated), `GET /admin/categories`, `PATCH /admin/posts/:id` (publish / unpublish), `DELETE /admin/posts/:id` |
+| **Shows** | A table of blog posts and journal entries with title (and slug), type, category, status badge (Draft / Published), published date, featured and row actions (edit, publish / unpublish, delete with confirmation). Preview lives in the editor. |
 | **Empty state** | No posts: "No posts yet" and a "New post" button. Filters match nothing: "No posts match these filters" and a clear-filters link. |
-| **Error states** | List fails to load: inline error with retry. Delete fails: error toast; the row stays. |
+| **Error states** | List fails to load: inline error with retry. Delete fails: error toast; the row stays. Publish fails (for example a draft without a category match): error toast with the server's message. |
+| **Built** | `client/src/admin/pages/posts-page.tsx`: status pills (All / Drafts / Published), type pills, a category select (enabled once a type is picked, only that type's categories), and a title search debounced by 300 ms. All filters live in the URL (`?status=draft&type=journal&category=3&q=kyoto&page=2`); any change returns to page 1. Table: `components/posts/posts-table.tsx`; each publish, unpublish and delete shows a top-right toast. Hooks: `hooks/use-admin-posts.ts`. |
 
 ### Post editor
 
@@ -74,14 +75,29 @@ All pages sit inside the admin shell (side navigation and top bar; `client/src/a
 | **Route** | `<admin>/posts/new`, `<admin>/posts/:id` |
 | **API** | `GET /admin/posts/:id`, `POST /admin/posts`, `PATCH /admin/posts/:id`, `PUT /admin/posts/:id/blocks`, `DELETE /admin/posts/:id`, `GET /admin/categories`, `GET /admin/media` (picker), media upload endpoints |
 | **Fields** | Type (blog / journal), title, slug, excerpt, category, read time, cover image, location (journal only), featured flag (blog only), status. |
-| **Body** | Blocks (paragraph, heading, code, quote, image) that can be added, reordered by drag and drop and removed. Image blocks pick from the media library or upload a new image, and can have a caption. A post always keeps at least one block: the last one can't be removed. |
+| **Body** | Blocks (paragraph, heading, code, quote, Markdown, image) that can be added, reordered by drag and drop and removed, or imported from a `.md` file. Image blocks pick from the media library or upload a new image, and can have a caption. A post always keeps at least one block: the last one can't be removed. |
 | **Actions** | Save as draft, Publish / Unpublish (publishing sets the published date), Preview, Delete. |
 | **Preview** | Renders the post with the same components as the public post page, so it looks exactly as it will when published. Works for drafts. |
 | **Empty state** | New post: empty form with one empty paragraph block. |
 | **Error states** | Validation (`400`): inline errors on each field. Slug taken (`409 SLUG_TAKEN`): error on the slug field. Post not found (`404`): "This post doesn't exist" with a link back to the list. Save fails: error toast; the form keeps the owner's changes. |
-| **TBD** | Autosaving drafts; scheduled publishing. |
+| **Built** | `client/src/admin/pages/post-editor-page.tsx` with react-hook-form, `zodResolver(createPostBodySchema)` (the same schema as `POST /admin/posts`) and `FormProvider`. Main column: `components/posts/post-fields.tsx` (`PostMainFields`: title, slug, excerpt with a counter) and `components/posts/block-editor.tsx`. Side panel: `PostSideFields` (type toggle, category select filtered by type, read time, location for journal or the featured checkbox for blog, cover through `MediaPicker`). Preview: `components/posts/post-preview-dialog.tsx`. Leaving guard: `hooks/use-unsaved-changes.ts`. Form ↔ API mapping: `lib/post-form.ts`. |
+| **TBD** | Autosaving drafts; scheduled publishing; editing the published date by hand. |
 
-Saving a post with new fields and blocks writes both in one transaction (see [database.md](database.md#transactions)).
+Saving a post with new fields and blocks writes both in one transaction (see [database.md](database.md#transactions)): the editor sends the fields and the whole block list in one `POST` or `PATCH`.
+
+Editor behaviour:
+
+- **Slug:** on a new post it follows the title (`slugify` from `shared/src/validators/admin-posts.ts`: accents dropped, lowercase, dashes) until the owner edits the slug; "Make it from the title" turns that back on. A saved post's slug never changes by itself, so existing links keep working. `409 SLUG_TAKEN` appears under the slug field.
+- **Type change:** clears the category (categories belong to one section), and clears the location (to Blog) or the featured flag (to Journal).
+- **Actions:** a draft shows **Save draft** and **Publish**; a published post shows **Save changes** and **Unpublish**. Publish and Unpublish also save the form's current changes, in the same request. On a new post, Publish first creates the draft (`POST`) and then publishes it (`PATCH`); if only the second step fails, the post stays as a saved draft and a toast says so. After the first save the URL becomes `<admin>/posts/:id`.
+- **Unpublish** clears the published date (see [api.md](api.md#posts)); publishing again sets today's date.
+- **Paragraphs are rich text** (`components/posts/rich-paragraph-editor.tsx`, Tiptap, lazy-loaded so the posts list doesn't download it): a toolbar with Bold (Ctrl+B), Italic (Ctrl+I), Inline code (Ctrl+E) and Link / Remove link (an inline address field; only `https://`, `http://` or `mailto:` addresses; with nothing selected, the address is inserted as the link text). Pasted or typed URLs become links automatically. Enter doesn't split a paragraph: add another Paragraph block instead. Headings, code, quotes and captions stay plain text. Errors inside the rich text (for example a refused link) show under the editor.
+- **Blocks:** add a paragraph, heading, code, quote, Markdown or image block (Image opens the `MediaPicker` first, so an image block always has an image), edit in place (textareas grow with their text; code and Markdown are monospace), reorder by dragging the handle, by keyboard (focus the handle, Space, arrow keys, Space; `@dnd-kit`), or with the up / down buttons, and remove (disabled on the last block).
+- **Markdown blocks** (`MD`) hold Markdown source in a plain monospace textarea, for what the other blocks can't express: lists, tables, sub-headings. They render formatted on the public page and in Preview (see [security.md](security.md#escaping-user-generated-content) for what is never rendered: raw HTML, unsafe links, images).
+- **Import .md:** the **Import .md** button in the Add bar reads a local `.md` / `.markdown` file (≤ 1 MB) in the browser and turns it into blocks, **appended** after the existing ones; post fields (title, slug, excerpt…) aren't touched, and a leading YAML front matter is ignored. A new post's single empty paragraph is replaced instead of kept. Mapping (`lib/markdown-import.ts`, loaded only when a file is chosen): `#` and `##` → Heading; paragraph → Paragraph with bold, italic, inline code and http(s) / mailto links kept (other links keep their text only; strikethrough keeps its text); code fence → Code; a quote of plain paragraphs → Quote; lists, tables, `###` and deeper headings, and quotes holding lists or code → Markdown blocks with their exact source; horizontal rules and raw HTML are dropped. **Images are skipped** (Image blocks need a media library image) and listed in a dismissible notice under the Add bar. If the result would pass 200 blocks, nothing is imported and a toast says why. Nothing is saved until Save; over-long blocks get the usual inline error then.
+- **Preview:** a full-screen dialog rendering a snapshot of the form, unsaved changes included, with the public `PostHeader`, `PostCover` and `BlockRenderer`. A draft shows today's date.
+- **Errors:** client-side validation runs on submit (then on every change); server `details` (`400`, `409`) are put on their fields with `setError`, including `blocks.N.content` and `blocks.N.mediaId`. Every save shows a toast.
+- **Leaving with unsaved changes:** an in-app link opens "Leave without saving?" (React Router `useBlocker`); reloading or closing the tab gets the browser's own prompt (`beforeunload`).
 
 ### Categories
 

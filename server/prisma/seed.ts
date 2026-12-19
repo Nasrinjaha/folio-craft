@@ -15,6 +15,7 @@ const p = (content: string): Block => ({ type: 'P', content });
 const h2 = (content: string): Block => ({ type: 'H2', content });
 const pre = (content: string): Block => ({ type: 'PRE', content });
 const quote = (content: string): Block => ({ type: 'QUOTE', content });
+const md = (content: string): Block => ({ type: 'MD', content });
 
 async function main() {
   if ((await prisma.siteOwner.count()) > 0) {
@@ -168,6 +169,9 @@ async function main() {
             'ALTER TABLE post\n  ADD CONSTRAINT post_read_time_positive CHECK (read_time_min > 0);',
           ),
           quote('A constraint in the database is a test that never stops running.'),
+          md(
+            'What the stack ended up as:\n\n- **React 19** and Vite on the client\n- Express 5 and Prisma 7 on the server\n- Postgres with hand-written `CHECK` constraints\n\n| Layer | Tool |\n| --- | --- |\n| Styles | Tailwind CSS 4 |\n| Forms | react-hook-form + Zod |',
+          ),
         ],
       },
       {

@@ -1,6 +1,6 @@
 // The "post card" and "post detail" selects. Every public post route builds its response
 // from these, so the list, detail and related routes always return the same fields.
-import type { PostCard, PostDetail } from '@my-portfolio/shared';
+import type { PostCard, PostDetail, RichParagraph } from '@my-portfolio/shared';
 
 import type { Prisma } from '../generated/prisma/client.js';
 import { mediaImageSelect, toMediaImage } from './media-select.js';
@@ -26,6 +26,7 @@ export const postDetailSelect = {
       id: true,
       blockType: true,
       content: true,
+      rich: true,
       media: { select: mediaImageSelect },
     },
     orderBy: { position: 'asc' },
@@ -68,6 +69,8 @@ export function toPostDetail(row: PostDetailRow): PostDetail {
       id: block.id,
       blockType: block.blockType,
       content: block.content,
+      // Validated on write; the client still re-checks link targets when rendering.
+      rich: block.rich as RichParagraph | null,
       media: toMediaImage(block.media),
     })),
   };

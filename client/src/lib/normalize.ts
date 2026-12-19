@@ -19,6 +19,7 @@ import type {
   StoryParagraphItem,
   Tone,
 } from '@my-portfolio/shared';
+import { richParagraphSchema } from '@my-portfolio/shared';
 
 type UnknownRecord = Record<string, unknown>;
 
@@ -196,7 +197,7 @@ export function normalizeMeta(
   };
 }
 
-const BLOCK_TYPES = new Set<BlockType>(['P', 'H2', 'PRE', 'QUOTE', 'IMAGE']);
+const BLOCK_TYPES = new Set<BlockType>(['P', 'H2', 'PRE', 'QUOTE', 'MD', 'IMAGE']);
 
 function block(item: UnknownRecord & { id: number }): PostBlockItem | null {
   const blockType = item.blockType;
@@ -206,11 +207,16 @@ function block(item: UnknownRecord & { id: number }): PostBlockItem | null {
 
   if (type === 'IMAGE') {
     const media = image(item.media);
-    return media ? { id: item.id, blockType: type, content: content?.trim() || null, media } : null;
+    return media
+      ? { id: item.id, blockType: type, content: content?.trim() || null, rich: null, media }
+      : null;
   }
+  // Formatting that doesn't match the format is ignored: the plain `content` is shown instead.
+  const parsed = type === 'P' ? richParagraphSchema.safeParse(item.rich) : null;
+  const rich = parsed?.success ? parsed.data : null;
   // Text blocks keep their whitespace (PRE needs it) but must have something to show.
   if (!content || content.trim() === '') return null;
-  return { id: item.id, blockType: type, content, media: null };
+  return { id: item.id, blockType: type, content, rich, media: null };
 }
 
 /** A usable PostDetail, or null when there is no post to show. Broken blocks are dropped. */
