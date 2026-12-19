@@ -120,7 +120,7 @@ Both must be whole numbers of at least 1; anything else (including `limit` over 
 | `RATE_LIMITED`          | 429    | Too many requests from this IP.                              |
 | `INTERNAL_ERROR`        | 500    | Anything unexpected.                                         |
 
-Codes already implemented: `NOT_FOUND`, `PROFILE_NOT_FOUND`, `POST_NOT_FOUND`, `RATE_LIMITED`, `CONFLICT`, `RECORD_NOT_FOUND`, `VALIDATION_ERROR` (with `details`, and for malformed JSON) and `INTERNAL_ERROR`. The other specific codes beyond those in the spec are proposals; adjust them as the code is written, and keep this table in sync.
+Codes already implemented: `NOT_FOUND`, `PROFILE_NOT_FOUND`, `POST_NOT_FOUND`, `SLUG_TAKEN` (with `details` on `slug`), `RATE_LIMITED`, `CONFLICT`, `RECORD_NOT_FOUND`, `VALIDATION_ERROR` (with `details`, and for malformed JSON) and `INTERNAL_ERROR`. The other specific codes beyond those in the spec are proposals; adjust them as the code is written, and keep this table in sync.
 
 ## Structure
 
@@ -356,14 +356,27 @@ Every route needs a valid access token and the `ADMIN` role, checked by the `req
 
 ### Posts
 
+Built in `routes/admin/posts.ts` → `controllers/admin-posts.ts` → `services/admin-posts.ts`; schemas in `shared/src/validators/admin-posts.ts`, response types in `shared/src/admin-posts.ts`. Every route runs `requireAdmin`; `POST`, `PATCH`, `PUT` and `DELETE` also run `requireCsrf`. Every query filters by the session's `ownerId`, so another owner's post is a `404 POST_NOT_FOUND`.
+
 | Method   | Path                       | Notes                                                             |
 | -------- | -------------------------- | ----------------------------------------------------------------- |
-| `GET`    | `/admin/posts`             | Includes drafts. Filters: `status`, `type`, `category`; paginated. |
-| `POST`   | `/admin/posts`             | Create a post with its blocks (at least one) in one transaction. The owner comes from the session. |
-| `GET`    | `/admin/posts/:id`         | One post with its blocks.                                         |
-| `PATCH`  | `/admin/posts/:id`         | Update fields, including `status` (`DRAFT` / `PUBLISHED`). Publishing sets `published_at`. |
-| `DELETE` | `/admin/posts/:id`         | Delete the post and its blocks.                                   |
-| `PUT`    | `/admin/posts/:id/blocks`  | Replace all blocks in one transaction.                            |
+| `GET`    | `/admin/posts`             | Includes drafts. Query: `status` (`DRAFT`/`PUBLISHED`), `type` (`BLOG`/`JOURNAL`), `categoryId`, `q` (title contains, any case, ≤ 100 chars), `page`, `limit` (1–50, default 20). Newest edit first (`updatedAt desc, id desc`). Returns `AdminPostListItem[]` + `meta`. |
+| `POST`   | `/admin/posts`             | Create a **DRAFT** together with its blocks (at least one) in one transaction. The owner comes from the session; `status` can't be sent. `201` with `AdminPostDetail`. |
+| `GET`    | `/admin/posts/:id`         | One post with its blocks (by position), cover and block images: `AdminPostDetail`. |
+| `PATCH`  | `/admin/posts/:id`         | Any of the fields, `status`, and optionally the full `blocks` list, all in one transaction (the editor's Save sends everything). At least one key. Returns `AdminPostDetail`. |
+| `DELETE` | `/admin/posts/:id`         | Delete the post; its blocks go with it (`ON DELETE CASCADE`). Its images stay in the library. `{ "deleted": true }`. |
+| `PUT`    | `/admin/posts/:id/blocks`  | Replace all blocks in one transaction. Returns the new `AdminPostBlock[]`. |
+
+**Fields** (`POST` needs all except the optional ones; `PATCH` takes any): `title` (1–160), `slug` (1–120, lowercase letters, numbers and single dashes, unique), `postType` (`BLOG`/`JOURNAL`), `categoryId`, `excerpt` (1–300), `readTimeMin` (1–120), `location` (≤ 120, optional, `""` → `null`), `isFeatured` (optional, default `false`), `coverMediaId` (optional, `null` for none), `blocks` (1–200).
+
+**Rules**, checked on the post as it will be after the change (current values merged with the request), each reported as a `400 VALIDATION_ERROR` on its field:
+
+- `location` only on `JOURNAL` posts; `isFeatured` only on `BLOG` posts. Changing `postType` doesn't clear them: send `location: null` / `isFeatured: false` along.
+- The category's `section` must equal the post's `postType` ("Pick a Journal category"), so changing the type needs a new `categoryId` in the same request.
+- `coverMediaId` and every `IMAGE` block's `mediaId` must exist (`details` path `coverMediaId` or `blocks.N.mediaId`).
+- A slug used by another post: **`409 SLUG_TAKEN`** with `details: [{ "path": ["slug"], "message": "Another post already uses this slug" }]`, so the editor shows it under the slug field.
+
+**Publishing:** `status: "PUBLISHED"` keeps `published_at` if it is set, otherwise sets it to today. **Unpublishing** (`status: "DRAFT"`) **clears `published_at`** back to `null` (drafts never have a date, docs/database.md#posts); publishing again sets a new date. A draft is never returned by the public routes.
 
 ```http
 PUT /api/v1/admin/posts/12/blocks
@@ -379,20 +392,37 @@ X-CSRF-Token: ...
 }
 ```
 
-`blocks` must have at least one item (`400 VALIDATION_ERROR` otherwise). `IMAGE` blocks need `mediaId`, and `content` is their optional caption; every other block needs `content` and no `mediaId`.
+`blocks` must have at least one item (`400 VALIDATION_ERROR` otherwise). `IMAGE` blocks need `mediaId`, and `content` is their optional caption (≤ 300; `""` → `null`); `H2`, `PRE`, `QUOTE` and `MD` (Markdown source) need `content` (≤ 10 000) and no `mediaId` (`details` path `blocks.N.content` / `blocks.N.mediaId`).
+
+**Paragraphs (`P`)** send either `rich` (formatted, what the admin editor sends) or a plain `content`. `rich` is one paragraph with inline marks only:
+
+```json
+{
+  "blockType": "P",
+  "rich": {
+    "type": "doc",
+    "content": [{ "type": "paragraph", "content": [
+      { "type": "text", "text": "Read the " },
+      { "type": "text", "text": "docs", "marks": [{ "type": "bold" }, { "type": "link", "attrs": { "href": "https://example.com" } }] }
+    ] }]
+  }
+}
+```
+
+Allowed marks: `bold`, `italic`, `code`, `link` (`href` must be `http:`, `https:` or `mailto:`, ≤ 2 000 chars; other link attributes are dropped). A second paragraph, any other node or mark, an unsafe link, or empty text is a `400` with a `details` path inside `blocks.N.rich` (e.g. `blocks.0.rich.content.0.content.1.marks.1.attrs.href`). `rich` on any other block type: `400` on `blocks.N.rich` ("Only paragraphs can be formatted"). The server stores the plain text in `content` as well. Responses (admin and public `PostBlockItem`) include `rich` (`null` for unformatted and non-paragraph blocks).
 
 ```json
 {
   "success": true,
   "data": [
-    { "id": 301, "position": 0, "blockType": "P", "content": "Intro paragraph." },
-    { "id": 302, "position": 1, "blockType": "H2", "content": "Why I built it" },
-    { "id": 303, "position": 2, "blockType": "IMAGE", "content": "My desk in Kyoto", "media": { "id": 41, "secureUrl": "https://res.cloudinary.com/...", "altText": "..." } }
+    { "id": 301, "position": 0, "blockType": "P", "content": "Intro paragraph.", "rich": null, "media": null },
+    { "id": 302, "position": 1, "blockType": "H2", "content": "Why I built it", "rich": null, "media": null },
+    { "id": 303, "position": 2, "blockType": "IMAGE", "content": "My desk in Kyoto", "rich": null, "media": { "id": 41, "secureUrl": "https://res.cloudinary.com/...", "width": 1600, "height": 1067, "altText": "..." } }
   ]
 }
 ```
 
-Positions come from the array order.
+Positions come from the array order (0..n-1); the old blocks are deleted and the new ones written in the same transaction.
 
 ### Categories
 

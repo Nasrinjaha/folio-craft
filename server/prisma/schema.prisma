@@ -29,6 +29,7 @@ enum BlockType {
   H2
   PRE
   QUOTE
+  MD
   IMAGE
 }
 
@@ -290,6 +291,8 @@ model PostBlock {
   position  Int
   blockType BlockType @map("block_type")
   content   String?
+  /// Paragraph rich text (Tiptap JSON, inline marks only); P blocks only (CHECK).
+  rich      Json?
   createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
 

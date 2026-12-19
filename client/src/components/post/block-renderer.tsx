@@ -1,6 +1,10 @@
+import { lazy, Suspense } from 'react';
+
 import type { PostBlockItem } from '@my-portfolio/shared';
 
 import { cloudinarySrcSet, cloudinaryUrl } from '@/lib/images';
+
+import { RichText } from './rich-text';
 
 export interface BlockRendererProps {
   block: PostBlockItem;
@@ -8,15 +12,26 @@ export interface BlockRendererProps {
 
 const BODY_WIDTHS = [680, 1360] as const;
 
+// react-markdown loads only for a post that has a Markdown block.
+const MarkdownBlock = lazy(() =>
+  import('./markdown-block').then((module) => ({ default: module.MarkdownBlock })),
+);
+
 /**
  * Renders one post block. Stored text is only ever a JSX child, so React escapes it: no
- * dangerouslySetInnerHTML, and PRE is text inside <pre><code> (docs/security.md#escaping-user-generated-content).
+ * dangerouslySetInnerHTML, a formatted paragraph is mapped to elements by RichText, PRE is text
+ * inside <pre><code>, and MD is mapped to elements by MarkdownBlock, never as raw HTML
+ * (docs/security.md#escaping-user-generated-content).
  * Provisional prose styles (docs/ui.md#pages: prose and code block styles are TBD).
  */
 export function BlockRenderer({ block }: BlockRendererProps) {
   switch (block.blockType) {
     case 'P':
-      return <p className="text-[18px] leading-[1.75] text-ink-700">{block.content}</p>;
+      return (
+        <p className="text-[18px] leading-[1.75] text-ink-700">
+          {block.rich ? <RichText doc={block.rich} /> : block.content}
+        </p>
+      );
 
     case 'H2':
       return (
@@ -37,6 +52,19 @@ export function BlockRenderer({ block }: BlockRendererProps) {
         <blockquote className="border-l-4 border-primary-400 py-1 pl-6 text-[20px] leading-[1.5] font-semibold text-ink-900">
           {block.content}
         </blockquote>
+      );
+
+    case 'MD':
+      return (
+        <Suspense
+          fallback={
+            <div className="text-[18px] leading-[1.75] whitespace-pre-wrap text-ink-700">
+              {block.content}
+            </div>
+          }
+        >
+          <MarkdownBlock content={block.content ?? ''} />
+        </Suspense>
       );
 
     case 'IMAGE': {

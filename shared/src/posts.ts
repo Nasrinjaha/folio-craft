@@ -1,8 +1,9 @@
 // Public post and category shapes (see docs/api.md#public-routes).
 import type { MediaImage } from './profile.js';
+import type { RichParagraph } from './rich-text.js';
 
 export type PostType = 'BLOG' | 'JOURNAL';
-export type BlockType = 'P' | 'H2' | 'PRE' | 'QUOTE' | 'IMAGE';
+export type BlockType = 'P' | 'H2' | 'PRE' | 'QUOTE' | 'MD' | 'IMAGE';
 
 export interface PostCategoryRef {
   id: number;
@@ -28,8 +29,10 @@ export interface PostCard {
 export interface PostBlockItem {
   id: number;
   blockType: BlockType;
-  /** Text, or the caption of an IMAGE block. */
+  /** Text, or the caption of an IMAGE block. Plain text even for a formatted paragraph. */
   content: string | null;
+  /** A paragraph's formatting; null for other blocks and for plain-text paragraphs. */
+  rich: RichParagraph | null;
   /** Set only for IMAGE blocks. */
   media: MediaImage | null;
 }

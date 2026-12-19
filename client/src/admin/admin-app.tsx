@@ -12,15 +12,12 @@ import { useAdminSession, useSessionExpiredHandler } from './hooks/use-admin-ses
 import { CategoriesPage } from './pages/categories-page';
 import { MediaPage } from './pages/media-page';
 import { PasswordPage } from './pages/password-page';
+import { PostEditorPage } from './pages/post-editor-page';
+import { PostsPage } from './pages/posts-page';
 import { AdminPlaceholderPage } from './pages/placeholder-page';
 
 // Placeholder pages until each is built (docs/admin.md#pages).
 const SECTIONS = [
-  {
-    path: 'posts',
-    title: 'Posts',
-    description: 'Blog posts and journal entries, with filters, status badges and the post editor.',
-  },
   {
     path: 'profile',
     title: 'Profile',
@@ -79,6 +76,9 @@ export default function AdminApp({ basePath }: AdminAppProps) {
               />
             }
           />
+          <Route path="posts" element={<PostsPage />} />
+          <Route path="posts/new" element={<PostEditorPage />} />
+          <Route path="posts/:id" element={<PostEditorPage />} />
           <Route path="categories" element={<CategoriesPage />} />
           <Route path="media" element={<MediaPage />} />
           {SECTIONS.map((section) => (

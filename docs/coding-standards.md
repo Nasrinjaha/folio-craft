@@ -112,6 +112,10 @@ throw new AppError(404, 'POST_NOT_FOUND', 'Post not found');
 
 In a `catch`, the error is `unknown`; narrow it (`error instanceof Error`) before using it.
 
+## Admin forms
+
+Admin forms use **react-hook-form** (`useForm<z.input<S>, unknown, z.output<S>>` with `zodResolver(S)` from `@hookform/resolvers/zod`) and the shared schema `S` from `shared/src/validators`, the same one the route validates with. Map server `details` onto fields with `applyServerErrors` (`client/src/admin/hooks/use-admin-posts.ts`). Reorderable lists use `@dnd-kit/core` + `@dnd-kit/sortable` + `@dnd-kit/utilities` (legacy v6 / v10 API, not `@dnd-kit/react`), always with a keyboard sensor and a button alternative. Paragraph rich text uses **Tiptap v3** with individual extensions (`@tiptap/react`, `@tiptap/pm`, `@tiptap/core`, `@tiptap/extension-{document,paragraph,text,bold,italic,code,link}`, `@tiptap/extensions` for Placeholder and UndoRedo), never StarterKit, so no node or mark outside the stored format can be created. The editor is `React.lazy`-loaded inside the block editor. These libraries are imported only under `client/src/admin`.
+
 ## Data fetching (client)
 
 The client fetches with **TanStack Query** (`@tanstack/react-query`).

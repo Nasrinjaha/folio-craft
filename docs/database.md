@@ -165,8 +165,9 @@ erDiagram
         int     post_id FK
         int     media_id FK "only for IMAGE blocks"
         int     position
-        enum    block_type "P | H2 | PRE | QUOTE | IMAGE"
+        enum    block_type "P | H2 | PRE | QUOTE | MD | IMAGE"
         text    content "text, or caption for IMAGE"
+        jsonb   rich "paragraph formatting, P only"
     }
     SUBSCRIBER {
         int         id PK
@@ -247,7 +248,7 @@ Blog posts and journal entries share one **Post** table, because both have the s
 | `slug`         | Unique.                                                     |
 | `title`        |                                                             |
 | `excerpt`      |                                                             |
-| `publishedAt`  | Null while `DRAFT`.                                         |
+| `publishedAt`  | Null while `DRAFT`. Publishing sets today's date if empty; unpublishing clears it (see [api.md](api.md#posts)). |
 | `readTimeMin`  |                                                             |
 | `isFeatured`   | Blog only.                                                  |
 | `location`     | Optional, journal only.                                     |
@@ -256,7 +257,11 @@ Blog posts and journal entries share one **Post** table, because both have the s
 
 **Category** serves both sections, with a `section` enum (`BLOG` or `JOURNAL`). Each post belongs to exactly one category, and its type must match the category's section.
 
-A post's body is stored as ordered **PostBlock** rows: `postId`, `position`, a `blockType` enum and `content`.
+A post's body is stored as ordered **PostBlock** rows: `postId`, `position`, a `blockType` enum, `content` and, for paragraphs, `rich`.
+
+**Rich paragraphs.** `rich` (`JSONB`, nullable) holds a paragraph's formatting as a Tiptap / ProseMirror document: exactly one paragraph of text nodes with the marks `bold`, `italic`, `code` and `link` (`href` http, https or mailto only). The API validates it with `richParagraphSchema` (`shared/src/validators/rich-text.ts`) before every write, and stores the paragraph's plain text in `content` too (`richToPlainText`), so `content` is never null for a paragraph and plain-text paragraphs written before `rich` existed (and the seed) still work. Added by migration `20261219160000_post_block_rich`.
+
+**Markdown blocks.** `MD` stores Markdown source in `content` (≤ 10 000 characters, like the other text blocks). The existing CHECKs already fit it: `content` required, no `media_id`, no `rich`. It is rendered on the client (see [security.md](security.md#escaping-user-generated-content)); the database and API treat it as plain text. Added by migration `20261219180000_post_block_md` (`ALTER TYPE "BlockType" ADD VALUE 'MD'`).
 
 | `blockType` | What it is        | `content`              | `mediaId` |
 | ----------- | ----------------- | ---------------------- | --------- |
@@ -264,6 +269,7 @@ A post's body is stored as ordered **PostBlock** rows: `postId`, `position`, a `
 | `H2`        | Subheading        | Required               | Null      |
 | `PRE`       | Code              | Required               | Null      |
 | `QUOTE`     | Pull quote        | Required               | Null      |
+| `MD`        | Markdown          | Required (Markdown)    | Null      |
 | `IMAGE`     | Image in the body | Optional caption       | Required  |
 
 Every post has **at least one block** (the diagram's `POST ||--|{ POST_BLOCK`). Postgres can't check this across rows easily, so it is enforced by the shared Zod schema (`blocks` has at least one item) and by the service, which always writes a post and its blocks together (see [Transactions](#transactions)). The admin editor starts a new post with one empty paragraph block.
@@ -313,6 +319,7 @@ Prisma can't express these, so they are written by hand in the migration SQL.
 - `published_at IS NOT NULL` when `status = 'PUBLISHED'`
 - `media_id IS NOT NULL` exactly when `block_type = 'IMAGE'`
 - `content IS NOT NULL` when `block_type <> 'IMAGE'` (an image's caption is optional)
+- `rich IS NULL OR block_type = 'P'` (`post_block_rich_paragraph_only`)
 - media `width`, `height` and `bytes > 0`
 - media `format IN ('jpg', 'png', 'webp', 'avif')`
 - `failed_login_count >= 0`

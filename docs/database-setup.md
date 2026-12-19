@@ -160,6 +160,7 @@ enum BlockType {
   H2
   PRE
   QUOTE
+  MD
   IMAGE
 }
 
