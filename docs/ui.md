@@ -59,7 +59,7 @@ Numeric size props are typed unions that map to theme classes, never inline styl
 
 ### Stored icon names
 
-Skill, Service and ProfileFact store a Lucide icon name (`atom`, `layout`, `map-pin`). `src/lib/icon-registry.ts` maps an allowed list of 34 names to components (`iconFor(name)`), so only those icons are bundled; an unknown name shows the `sparkles` fallback. The admin icon picker must offer only `ICON_NAMES`.
+Skill, Service and ProfileFact store a Lucide icon name (`atom`, `layout`, `map-pin`). `src/lib/icon-registry.ts` maps an allowed list of 34 names to components (`iconFor(name)`), so only those icons are bundled; an unknown name shows the `sparkles` fallback. The names themselves are `ICON_NAMES` in `shared/src/icons.ts`, so the API rejects any other name; the admin icon picker (`admin/components/profile/icon-picker.tsx`) offers only those. Adding an icon means adding it to both lists.
 
 ### Not-found page
 

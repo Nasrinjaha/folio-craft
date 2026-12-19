@@ -14,15 +14,11 @@ import { MediaPage } from './pages/media-page';
 import { PasswordPage } from './pages/password-page';
 import { PostEditorPage } from './pages/post-editor-page';
 import { PostsPage } from './pages/posts-page';
+import { ProfilePage } from './pages/profile-page';
 import { AdminPlaceholderPage } from './pages/placeholder-page';
 
 // Placeholder pages until each is built (docs/admin.md#pages).
 const SECTIONS = [
-  {
-    path: 'profile',
-    title: 'Profile',
-    description: 'Your profile, social links, skills, projects, experience and services.',
-  },
   {
     path: 'subscribers',
     title: 'Subscribers',
@@ -81,6 +77,7 @@ export default function AdminApp({ basePath }: AdminAppProps) {
           <Route path="posts/:id" element={<PostEditorPage />} />
           <Route path="categories" element={<CategoriesPage />} />
           <Route path="media" element={<MediaPage />} />
+          <Route path="profile" element={<ProfilePage />} />
           {SECTIONS.map((section) => (
             <Route
               key={section.path}

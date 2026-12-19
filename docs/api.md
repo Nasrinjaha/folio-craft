@@ -463,6 +463,9 @@ X-CSRF-Token: ...
 { "success": true, "data": { "id": 1, "tagline": "Building calm software", "photo": { "id": 42, "secureUrl": "https://res.cloudinary.com/..." } } }
 ```
 
+- Both return `AdminProfile`: `id`, `name`, `initials`, `role`, `tagline`, `intro`, `quote`, `email`, `latestTrip`, `resumeUrl`, `photo` (`{ id, secureUrl, width, height, altText }` or `null`). Login fields (`passwordHash`, `failedLoginCount`, `lockedUntil`) are never selected, and are stripped from a `PATCH` body (one with nothing else is `400 Nothing to update`).
+- `PATCH` takes any subset (`updateProfileBodySchema`, `shared/src/validators/admin-profile.ts`). Required text: `name` ≤ 80, `initials` 1–4, `role` ≤ 80, `tagline` ≤ 160, `intro` ≤ 600, `email` (a valid address ≤ 254; login doesn't use it). Optional (`""` or `null` → `null`): `quote` ≤ 300, `latestTrip` ≤ 120, `resumeUrl` (`http(s)` only, ≤ 2 000). `photoMediaId`: a media id or `null`; a missing image is `400` on `photoMediaId`.
+
 ### Profile lists
 
 Lists: `social-links`, `facts`, `story-paragraphs`, `skills`, `projects`, `experiences`, `services`. Each one has:
@@ -475,7 +478,13 @@ Lists: `social-links`, `facts`, `story-paragraphs`, `skills`, `projects`, `exper
 | `DELETE` | `/admin/<list>/:id`     | Delete an item.           |
 | `PUT`    | `/admin/<list>/order`   | Save a new display order. Not for `experiences`. |
 
-The order is saved to `sortOrder` (social links, facts, skills, projects, services) or `position` (story paragraphs), taken from the array order. Experiences have no order endpoint: they are always listed current first, then by `startYear` descending. Creating a skill whose name is already used returns `409 CONFLICT`.
+The order is saved to `sortOrder` (social links, facts, skills, projects, services) or `position` (story paragraphs), taken from the array order. Experiences have no order endpoint (`PUT /admin/experiences/order` is `404`): they are always listed current first, then by `startYear` descending. Creating or renaming a skill to a name already used returns `409 CONFLICT` with `details` on `name`.
+
+- Every list is scoped to the logged-in owner: an id that isn't theirs is `404 RECORD_NOT_FOUND`, like a missing one. A new item goes at the end of the list.
+- `POST` needs every required field; `PATCH` takes any subset (at least one). Schemas: `profileListSchemas` in `shared/src/validators/admin-profile.ts`. Items never include `ownerId`, ordering columns or timestamps.
+- Fields: **social links** `platform` (`linkedin`, `github`, `mail`, `at-sign`), `handleOrUrl` ≤ 200 (an email address for `mail`; anything with `://` must be `http(s)`). **Facts** `icon`, `label` ≤ 40, `value` ≤ 80. **Story paragraphs** `content` ≤ 2 000. **Skills** `name` ≤ 40 (unique), `icon`, `tone`. **Projects** `name` ≤ 80, `projectType` ≤ 60, `color` (`#RRGGBB`), `url` (optional, `http(s)`), `imageMediaId` (optional; a missing image is `400` on `imageMediaId`; the response adds `image`). **Experiences** `role`, `organization` ≤ 80, `startYear` (1950 to next year), `endYear` (`null` exactly when `isCurrent` is true, and not before `startYear`), `description` (optional, ≤ 600), `isCurrent`. **Services** `label` ≤ 60, `icon`, `tone`. `icon` must be one of `ICON_NAMES` (`shared/src/icons.ts`); `tone` is `BLUE`, `SKY` or `STEEL`.
+- The experience years rule is checked on `POST`, and on `PATCH` against the stored row merged with the change (so `{ "isCurrent": false }` on a current role with no end year is `400` on `endYear`).
+- `PUT /order`: `ids` (1–200, no repeats) must be exactly the owner's items; a missing or extra id is `409 CONFLICT` ("The list changed. Reload and try again."). The whole order is written in one transaction. It returns the full list in its new order (the same shape as `GET`).
 
 ```http
 PUT /api/v1/admin/skills/order
@@ -486,7 +495,7 @@ X-CSRF-Token: ...
 ```
 
 ```json
-{ "success": true, "data": [ { "id": 7, "sortOrder": 0 }, { "id": 3, "sortOrder": 1 }, { "id": 5, "sortOrder": 2 }, { "id": 1, "sortOrder": 3 } ] }
+{ "success": true, "data": [ { "id": 7, "name": "Go", "icon": "code", "tone": "SKY" }, { "id": 3, "name": "React", "icon": "atom", "tone": "BLUE" }, "…" ] }
 ```
 
 ### Media

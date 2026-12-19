@@ -1,5 +1,6 @@
 // Stored icon names (Skill, Service, ProfileFact) → Lucide components. Only these icons are bundled;
-// an unknown name shows the fallback. The future admin icon picker offers ICON_NAMES.
+// an unknown name shows the fallback. The names live in @my-portfolio/shared (ICON_NAMES), so the
+// API accepts only these; the admin icon picker offers the same list.
 import {
   Atom,
   BookOpen,
@@ -38,7 +39,13 @@ import {
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 
-const REGISTRY = {
+import type { IconName } from '@my-portfolio/shared';
+
+// Re-exported for existing callers; the list itself lives in @my-portfolio/shared.
+export { ICON_NAMES } from '@my-portfolio/shared';
+export type { IconName } from '@my-portfolio/shared';
+
+const REGISTRY: Record<IconName, LucideIcon> = {
   atom: Atom,
   'book-open': BookOpen,
   brain: Brain,
@@ -73,12 +80,7 @@ const REGISTRY = {
   sparkles: Sparkles,
   terminal: Terminal,
   wrench: Wrench,
-} satisfies Record<string, LucideIcon>;
-
-export type IconName = keyof typeof REGISTRY;
-
-/** The names a stored icon may use. */
-export const ICON_NAMES = Object.keys(REGISTRY) as IconName[];
+};
 
 /** Shown for a stored name that isn't in the registry. */
 export const FALLBACK_ICON: LucideIcon = Sparkles;
