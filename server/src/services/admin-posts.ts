@@ -31,7 +31,8 @@ const mediaRefSelect = {
   altText: true,
 } satisfies Prisma.MediaSelect;
 
-const listSelect = {
+/** A post as the admin lists it (posts list, dashboard). */
+export const adminPostListSelect = {
   id: true,
   title: true,
   slug: true,
@@ -53,7 +54,7 @@ const blockSelect = {
 } satisfies Prisma.PostBlockSelect;
 
 const detailSelect = {
-  ...listSelect,
+  ...adminPostListSelect,
   excerpt: true,
   readTimeMin: true,
   location: true,
@@ -61,7 +62,7 @@ const detailSelect = {
   blocks: { select: blockSelect, orderBy: { position: 'asc' } },
 } satisfies Prisma.PostSelect;
 
-type ListRow = Prisma.PostGetPayload<{ select: typeof listSelect }>;
+type ListRow = Prisma.PostGetPayload<{ select: typeof adminPostListSelect }>;
 type DetailRow = Prisma.PostGetPayload<{ select: typeof detailSelect }>;
 type BlockRow = Prisma.PostBlockGetPayload<{ select: typeof blockSelect }>;
 
@@ -94,7 +95,7 @@ function toBlock(row: BlockRow): AdminPostBlock {
   };
 }
 
-function toListItem(row: ListRow): AdminPostListItem {
+export function toAdminPostListItem(row: ListRow): AdminPostListItem {
   return {
     id: row.id,
     title: row.title,
@@ -110,7 +111,7 @@ function toListItem(row: ListRow): AdminPostListItem {
 
 function toDetail(row: DetailRow): AdminPostDetail {
   return {
-    ...toListItem(row),
+    ...toAdminPostListItem(row),
     excerpt: row.excerpt,
     readTimeMin: row.readTimeMin,
     location: row.location,
@@ -260,7 +261,7 @@ export async function listAdminPosts(
   const [rows, total] = await Promise.all([
     prisma.post.findMany({
       where,
-      select: listSelect,
+      select: adminPostListSelect,
       orderBy: [{ updatedAt: 'desc' }, { id: 'desc' }],
       skip: (page - 1) * limit,
       take: limit,
@@ -268,7 +269,7 @@ export async function listAdminPosts(
     prisma.post.count({ where }),
   ]);
 
-  return { posts: rows.map(toListItem), meta: { page, limit, total } };
+  return { posts: rows.map(toAdminPostListItem), meta: { page, limit, total } };
 }
 
 export async function getAdminPost(ownerId: number, id: number): Promise<AdminPostDetail> {

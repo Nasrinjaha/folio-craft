@@ -597,8 +597,23 @@ The export takes the list's `q`, `active` and `source` (no paging: every matchin
 
 | Method | Path            | Notes                                         |
 | ------ | --------------- | --------------------------------------------- |
-| `GET`  | `/admin/stats`  | Counts for the dashboard stat cards.          |
+| `GET`  | `/admin/stats`  | Counts and recently edited posts for the dashboard. |
 
 ```json
-{ "success": true, "data": { "publishedPosts": 33, "drafts": 4, "journalEntries": 12, "activeSubscribers": 212 } }
+{
+  "success": true,
+  "data": {
+    "publishedBlogPosts": 21,
+    "publishedJournalPosts": 12,
+    "drafts": 4,
+    "activeSubscribers": 212,
+    "newSubscribersLast30Days": 9,
+    "recentPosts": [{ "id": 41, "title": "Kyoto, day 3", "slug": "kyoto-day-3", "postType": "JOURNAL", "status": "DRAFT", "publishedAt": null, "isFeatured": false, "category": { "id": 5, "name": "Japan" }, "updatedAt": "2026-12-19T08:12:00.000Z" }]
+  }
+}
 ```
+
+- `AdminStats` (`shared/src/admin-stats.ts`). Every number is scoped to the logged-in owner; the six queries run in parallel (`Promise.all`).
+- `drafts` counts both types. `newSubscribersLast30Days` counts sign-ups whose `subscribedAt` is within the last 30 days, whether or not they are still active (a resubscribe keeps the original date, so it isn't counted again).
+- `recentPosts`: the 5 most recently **edited** posts (`updatedAt` descending), any status, in the same shape as the posts list (`AdminPostListItem`).
+- No query parameters; read-only, so no CSRF header.

@@ -7,6 +7,7 @@ import { adminCategoriesRouter } from './categories.js';
 import { mediaRouter } from './media.js';
 import { adminPostsRouter } from './posts.js';
 import { adminProfileRouter, profileListRouter } from './profile.js';
+import { adminStatsRouter } from './stats.js';
 import { adminSubscribersRouter } from './subscribers.js';
 import { PROFILE_LISTS } from '../../services/profile-lists/lists.js';
 
@@ -23,6 +24,7 @@ adminRouter.use('/categories', adminCategoriesRouter);
 adminRouter.use('/posts', adminPostsRouter);
 adminRouter.use('/profile', adminProfileRouter);
 adminRouter.use('/subscribers', adminSubscribersRouter);
+adminRouter.use('/stats', adminStatsRouter);
 // social-links, facts, story-paragraphs, skills, projects, experiences, services.
 for (const list of PROFILE_LISTS) {
   adminRouter.use(`/${list.name}`, profileListRouter(list));
