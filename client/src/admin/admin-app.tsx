@@ -15,16 +15,8 @@ import { PasswordPage } from './pages/password-page';
 import { PostEditorPage } from './pages/post-editor-page';
 import { PostsPage } from './pages/posts-page';
 import { ProfilePage } from './pages/profile-page';
+import { SubscribersPage } from './pages/subscribers-page';
 import { AdminPlaceholderPage } from './pages/placeholder-page';
-
-// Placeholder pages until each is built (docs/admin.md#pages).
-const SECTIONS = [
-  {
-    path: 'subscribers',
-    title: 'Subscribers',
-    description: 'Newsletter subscribers, with search, deactivation and CSV export.',
-  },
-] as const;
 
 export interface AdminAppProps {
   /** The secret admin path, e.g. "/studio-…". */
@@ -78,15 +70,7 @@ export default function AdminApp({ basePath }: AdminAppProps) {
           <Route path="categories" element={<CategoriesPage />} />
           <Route path="media" element={<MediaPage />} />
           <Route path="profile" element={<ProfilePage />} />
-          {SECTIONS.map((section) => (
-            <Route
-              key={section.path}
-              path={section.path}
-              element={
-                <AdminPlaceholderPage title={section.title} description={section.description} />
-              }
-            />
-          ))}
+          <Route path="subscribers" element={<SubscribersPage />} />
           <Route
             path="*"
             element={

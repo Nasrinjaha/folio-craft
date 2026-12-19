@@ -28,7 +28,7 @@ Express + Node + Postgres + Prisma.
 | `/server/src/controllers` | Thin: read the validated input, call one service function, send the response.           |
 | `/server/src/services`    | All business logic: transactions, Cloudinary calls, slug checks, ownership filters. Queries Prisma. |
 | `/server/src/config`      | Startup configuration. `env.ts` validates `process.env` with Zod once and exports the typed `env`; read env variables through it, never `process.env` directly. |
-| `/server/src/lib`         | Shared building blocks with no request knowledge: the single `prisma` client (`prisma.ts`) and `AppError` (`app-error.ts`). |
+| `/server/src/lib`         | Shared building blocks with no request knowledge: the single `prisma` client (`prisma.ts`), `AppError` (`app-error.ts`) and `toCsv` (`csv.ts`, the escaped CSV used by the subscriber export). |
 | `/server/src/generated`   | The generated Prisma client (gitignored, rebuilt by `npm run db:generate`). Import from `generated/prisma/client.js`. |
 | `/server/test`            | Vitest + Supertest tests against a real test database, with `helpers/` for resetting and seeding it. See [coding-standards.md](coding-standards.md#testing). |
 

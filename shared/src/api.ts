@@ -1,4 +1,5 @@
 // Response envelope shared by every JSON endpoint (see docs/api.md#response-shape).
+import type { SubscriberCounts } from './subscribers.js';
 
 export interface ValidationIssue {
   path: (string | number)[];
@@ -11,10 +12,11 @@ export interface PaginationMeta {
   total: number;
 }
 
-export interface ApiSuccess<T> {
+/** `M` lets a list add fields to its `meta`, e.g. the subscriber counts. */
+export interface ApiSuccess<T, M extends PaginationMeta = PaginationMeta> {
   success: true;
   data: T;
-  meta?: PaginationMeta;
+  meta?: M;
 }
 
 export interface ApiError {
@@ -28,4 +30,10 @@ export interface ApiFailure {
   error: ApiError;
 }
 
-export type ApiResponse<T> = ApiSuccess<T> | ApiFailure;
+export type ApiResponse<T, M extends PaginationMeta = PaginationMeta> =
+  ApiSuccess<T, M> | ApiFailure;
+
+/** GET /api/v1/admin/subscribers: pagination plus counts over the whole list. */
+export interface SubscribersMeta extends PaginationMeta {
+  counts: SubscriberCounts;
+}

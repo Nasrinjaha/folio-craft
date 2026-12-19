@@ -25,20 +25,28 @@ function readCsrfToken(): string | undefined {
   return undefined;
 }
 
-interface Page<T> {
+interface Page<T, M extends PaginationMeta = PaginationMeta> {
   data: T;
-  meta: PaginationMeta | undefined;
+  meta: M | undefined;
 }
 
-function send<T>(method: HttpMethod, path: string, options: AdminRequestOptions): Promise<Page<T>> {
+function csrfHeaders(method: HttpMethod): Record<string, string> {
   const headers: Record<string, string> = {};
   if (method !== 'GET') {
     const token = readCsrfToken();
     if (token) headers[CSRF_HEADER] = token;
   }
-  return apiRequestPage<T>(`/admin${path}`, {
+  return headers;
+}
+
+function send<T, M extends PaginationMeta = PaginationMeta>(
+  method: HttpMethod,
+  path: string,
+  options: AdminRequestOptions,
+): Promise<Page<T, M>> {
+  return apiRequestPage<T, M>(`/admin${path}`, {
     method,
-    headers,
+    headers: csrfHeaders(method),
     credentials: 'include',
     ...options,
   });
@@ -103,10 +111,52 @@ export async function adminRequest<T>(
   return (await withRefresh(path, () => send<T>(method, path, options))).data;
 }
 
-/** GETs a paginated admin list: `data` plus the pagination `meta`. */
-export function adminRequestPage<T>(
+/** GETs a paginated admin list: `data` plus the pagination `meta` (with any extra fields `M`). */
+export function adminRequestPage<T, M extends PaginationMeta = PaginationMeta>(
   path: string,
   options: Omit<AdminRequestOptions, 'body'> = {},
-): Promise<Page<T>> {
-  return withRefresh(path, () => send<T>('GET', path, options));
+): Promise<Page<T, M>> {
+  return withRefresh(path, () => send<T, M>('GET', path, options));
+}
+
+export interface Download {
+  blob: Blob;
+  /** From Content-Disposition, or `fallbackName` if the header has none. */
+  filename: string;
+}
+
+function filenameFrom(header: string | null): string | undefined {
+  if (!header) return undefined;
+  const encoded = /filename\*=UTF-8''([^;]+)/i.exec(header)?.[1];
+  if (encoded) return decodeURIComponent(encoded);
+  return /filename="?([^";]+)"?/i.exec(header)?.[1];
+}
+
+async function fetchDownload(path: string, fallbackName: string): Promise<Download> {
+  let response: Response;
+  try {
+    response = await fetch(`/api/v1/admin${path}`, { credentials: 'include' });
+  } catch {
+    throw new ApiError(0, 'NETWORK_ERROR', 'Could not reach the server');
+  }
+  if (!response.ok) {
+    // Errors are still the JSON envelope (docs/api.md#response-shape).
+    const body = (await response.json().catch(() => null)) as {
+      error?: { code: string; message: string };
+    } | null;
+    throw new ApiError(
+      response.status,
+      body?.error?.code ?? 'INTERNAL_ERROR',
+      body?.error?.message ?? 'Something went wrong',
+    );
+  }
+  return {
+    blob: await response.blob(),
+    filename: filenameFrom(response.headers.get('Content-Disposition')) ?? fallbackName,
+  };
+}
+
+/** GETs a file (the subscriber CSV), refreshing the session once on a 401 like other requests. */
+export function adminDownload(path: string, fallbackName: string): Promise<Download> {
+  return withRefresh(path, () => fetchDownload(path, fallbackName));
 }

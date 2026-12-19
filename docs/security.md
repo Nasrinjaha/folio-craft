@@ -88,7 +88,7 @@ Everything stored in the database is treated as untrusted when rendered, includi
 - `MD` (Markdown) blocks are rendered by `react-markdown` (`client/src/components/post/markdown-block.tsx`), which builds React elements from the syntax tree, so text is still a JSX child. It must keep `skipHtml` and never add `rehype-raw` (raw HTML such as `<script>` is dropped), keep `urlTransform` limited to `safeExternalUrl` (http, https, mailto; anything else renders as plain text), and keep `img` disallowed (post images come only from the media library, so Markdown can't make the page load outside images). The `.md` import applies the same link rule and skips images and HTML.
 - Links from stored content (social links, project links, résumé URL) must be `http:` or `https:`, checked in the Zod schema, so a `javascript:` URL can never be saved. External links open with `rel="noopener noreferrer"`.
 - The client checks again before rendering: stored URLs reach an `href` only through `client/src/lib/links.ts` (`safeExternalUrl` allows `http:`, `https:` and `mailto:`; `socialLinkView` builds GitHub/LinkedIn URLs from handles with the handle URL-encoded). A stored project `color` is used as an inline background only if it's a hex value.
-- The subscriber CSV export escapes cells that start with `=`, `+`, `-` or `@`, so a crafted email can't run as a spreadsheet formula.
+- The subscriber CSV export (`server/src/lib/csv.ts`, `toCsv`) prefixes a `'` to any cell that starts with `=`, `+`, `-`, `@`, a tab or a carriage return, so a crafted email can't run as a spreadsheet formula. It also quotes any cell containing `"`, `,`, CR or LF (doubling `"`), per RFC 4180, so a value can't spill into another column or row.
 
 ## Other protections
 
