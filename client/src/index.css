@@ -5,6 +5,8 @@
 @import 'shadcn/tailwind.css';
 @import '@fontsource-variable/plus-jakarta-sans';
 @import '@fontsource-variable/geist-mono';
+/* Handwritten owner name under the Home hero word. Latin only; the file loads only when used. */
+@import '@fontsource/mynerve/latin-400.css';
 
 @custom-variant dark (&:is(.dark *));
 
@@ -97,6 +99,7 @@
   --font-display: 'Plus Jakarta Sans Variable', system-ui, sans-serif;
   --font-heading: var(--font-display);
   --font-mono: 'Geist Mono Variable', ui-monospace, monospace;
+  --font-script: 'Mynerve', 'Segoe Print', cursive;
 
   /* Type scale */
   --text-hero: clamp(64px, 11vw, 136px);

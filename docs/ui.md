@@ -337,12 +337,19 @@ Props: `name`, `initials`, `role`, `links[] {href, label}`, `active`, `cta` (def
 | Active     | `bg-lavender-100 text-accent-800`, 600    | `bg-white/16`  |
 
 - **Below `nav`:** the links and CTA hide (`hidden nav:flex`) and a menu IconButton appears (`soft`, or `glass` when inverse), switching between `menu` and `x`.
-- **Mobile dropdown:** absolute, 8px below the bar, `p-2 rounded-xl bg-white border-subtle shadow-lg z-20 animate-fade-up`. Full-width link rows (`px-4 py-3`, 16px), then a full-width primary CTA. Choosing a link closes it; so do Esc and an outside click. Focus trapping is **TBD**.
-- **Sticky:** the page wraps the nav in a sticky container at `top-4` until the offset is decided (**TBD**).
+- **Mobile dropdown:** absolute, 8px below the bar, `p-2 rounded-xl bg-white border-subtle shadow-lg z-20 animate-fade-up`. Full-width link rows (`px-4 py-3`, 16px), then a full-width primary CTA. Choosing a link closes it (even the current page); so do Esc (focus returns to the menu button), an outside click and any route change. It's a disclosure (`aria-expanded` / `aria-controls`), not a modal, so focus isn't trapped.
+- **Sticky:** the layout wraps the nav in a `sticky top-4 z-10` container (`max-w-container px-6 pt-4`), as in the design's app shell.
+- **Built:** `components/layout/site-nav.tsx`, light variant only (no page uses `inverse` yet). Name, initials and role come from `useProfile()` through `useSiteOwner()` (`components/layout/site-brand.ts`), the same cached `['profile']` query Home and About use. While it loads, the brand is a skeleton square and bar; with no profile (404, API down) it reads "Home" with a house icon. Links are `SITE_LINKS` (Home `/`, Blog `/blog`, About me `/about`). "Let's talk" links to `/about`, as in the design. On `/posts/:slug` the active link is the post's section (Journal → About me, Blog → Blog), read from the cached `usePost(slug)`, so no extra request; nothing is active until the post has loaded.
 
 #### SiteFooter
 
-`bg-dark`, white text. Contents beyond the kit are **TBD**.
+Built in `components/layout/site-footer.tsx` from the design's footer: a card (`bg-dark`, `rounded-2xl`, padding `clamp(32px,4vw,48px)`, `mt-[clamp(64px,8vw,96px)]`, `text-white/75`, 14px) holding three groups that wrap:
+
+1. A 48px `primary-400` initials square, the name (18px bold white) and a mono 12px line "© {year} · Built with React & Express".
+2. A `<nav aria-label="Footer">` with Home, Blog and About me as white text links (500).
+3. The owner's social links (`socialLinkView`) as 40px links in IconButton's `glass` look, with the label as `aria-label`. Handles with no safe URL are left out.
+
+Deviations from the design: `bg-dark` (the dark gradient) instead of flat `steel-900`, and the placeholder RSS icon is dropped because there's no feed. With no profile, the initials, name and socials are hidden; the links and copyright stay.
 
 ## Public site layout patterns
 
@@ -360,6 +367,7 @@ Props: `name`, `initials`, `role`, `links[] {href, label}`, `active`, `cta` (def
 ```
 
 - Centred container (max 1200px) with 24px side padding, the sticky SiteNav at the top and the SiteFooter at the bottom.
+- **Layout route:** `components/layout/site-layout.tsx`. `SiteLayout` is a pathless route in `routes.tsx` around `/`, `/blog`, `/about` and `/posts/:slug`; it renders `SiteChrome` (skip link → sticky nav → `<div id="content" tabIndex={-1}>` → footer) with `<ScrollRestoration />`, so a new page starts at the top. The catch-all route wraps "Page not found" in `SiteChrome` too. The admin area and `/dev/components` sit outside it. Pages keep their own `<main>` and container. Each child route keeps its own ErrorBoundary, so a page error still shows inside the nav and footer.
 - Each route's root uses `animate-fade-up`. Stagger delays are **TBD**.
 
 | Pattern       | Rule |
@@ -374,7 +382,7 @@ Props: `name`, `initials`, `role`, `links[] {href, label}`, `active`, `cta` (def
 
 | Page / section    | Composition |
 | ----------------- | ----------- |
-| Home hero         | `bg-hero` plus a soft radial lavender glow, `rounded-2xl`. A "Hi, I'm…" chip (initials circle in `primary-400`, white text) and the hero word "portfolio." in `text-hero` lowercase with a `primary-400` full stop. Built in `components/home/home-hero.tsx`: the chip and hero word together are the page's `h1` ("Hi, I'm {name} — portfolio.", provisional wording), then role, tagline, "Read the blog" (primary, arrow) and "About me" (secondary), and the social links as text pills (GitHub, LinkedIn, Email, @handle) with generic Lucide icons, since Lucide 1.x has no brand icons. |
+| Home hero         | `bg-hero` plus a soft radial lavender glow, `rounded-2xl`. A "Hi, I'm…" chip (initials circle in `primary-400`, white text) and the hero word "portfolio." in `text-hero` lowercase with a `primary-400` full stop. Built in `components/home/home-hero.tsx`: the chip and hero word together are the page's `h1` ("Hi, I'm {name} — portfolio.", provisional wording), then role, tagline, "Read the blog" (primary, arrow) and "About me" (secondary), and the social links as text pills (GitHub, LinkedIn, Email, @handle) with generic Lucide icons, since Lucide 1.x has no brand icons. **Handwritten name:** under "portfolio." the owner's name in `font-script` (Mynerve, `@fontsource/mynerve`, latin 400 only, `font-display: swap`), a `primary-400` → `primary-700` gradient (`bg-clip-text`, matching the hero word's full stop) with a soft white `drop-shadow` halo, `0.4em` of the hero word so it scales with it, tucked up (`-mt-[0.3em]`), indented `0.85em` and tilted `-rotate-3`. It's `aria-hidden` because the chip already names the owner, and it's hidden when there's no name. **Owner photo** (`profile.photo`, set in admin Profile): no frame, border or radius of its own. It runs to the hero's edges (clipped by the hero's `rounded-2xl`) and fades into `bg-hero` with Tailwind mask utilities. From `lg` (1024px) it's the right column (`1.2fr / 1fr`), full height, min 480px, `mask-l-from-45% mask-b-from-80%`, and the hero word is capped at `clamp(64px,7.5vw,112px)` to fit beside it. Below `lg` it's a band across the top (`clamp(280px,70vw,420px)` tall) fading out at the bottom (`mask-b-from-55%`). `object-cover` focused at 50% 25% (faces sit high), `altText` as alt, Cloudinary srcset 480–1200, loaded eagerly with `fetchPriority="high"` since it's above the fold. With no photo the hero stays one column, as before. |
 | Home bento        | BentoCards: About, Skills (SkillTiles), Projects, Experience (TimelineItems), Services, and a contact tile (ink tone). Built in `pages/home-page.tsx` + `components/home/`, in one auto-fit grid (min 440px, gap 24px) where the hero, featured carousel and journal span all columns. Skills is the sky tile; contact is the ink tile. **Provisional:** project rows (a 48px image, or a swatch of the stored hex `color`, then name and type, linked if `url` is safe) and the contact tile text. Data: `GET /api/v1/profile`, `GET /api/v1/posts?featured=true`, `GET /api/v1/posts?type=JOURNAL&limit=3`. |
 | Home "From my journal" | SectionTitle + the 3 latest StoryCards. |
 | Home featured     | FeaturedCarousel. |
@@ -382,7 +390,7 @@ Props: `name`, `initials`, `role`, `links[] {href, label}`, `active`, `cta` (def
 | Blog list         | FilterPill row (All + blog categories) + BlogCard grid. Built in `pages/blog-page.tsx`. "All Posts" is UI-only; the other pills come from `GET /api/v1/categories?section=BLOG` with counts. State is in the URL, `/blog?category=<name>&page=<n>` (`lib/list-params.ts`: a bad page becomes 1, defaults are left out), so links and back/forward work. Grid: auto-fill, min 300px, gap 24px, 12 per page. **Pagination:** numbered page links (`components/content/pagination.tsx`, **provisional**, FilterPill look; `1 … 4 5 6 … 12` past 7 pages; hidden for one page). States: pill and card skeletons (`components/blog/blog-skeletons.tsx`); posts failure → ErrorState with retry; categories failure → only "All Posts"; empty → "No posts in this category yet." with an "All Posts" button; a page past the end → "This page is empty." with a link to page 1. |
 | About             | Intro with photo and fact pills, "My story" paragraphs with a quote, journal FilterPills (All / Travel / Daily life / Stories, with counts) + StoryCard grid, newsletter band (source `ABOUT`). Built in `pages/about-page.tsx` + `components/about/` (`about-intro.tsx`, `my-story.tsx`, `about-skeletons.tsx`). Intro: `h1` "Hi, I'm {name}.", intro, fact pills, "Read my journal" (scrolls to and focuses `#journal`; smooth unless reduced motion) and "Résumé" (only for an http(s) `resumeUrl`). Photo `aspect-[4/5] rounded-2xl` with `altText`, or a gradient placeholder with the initials; a glass "Latest trip · {latestTrip}" Badge when set. "My story" is hidden with no paragraphs and no quote. Journal: "All" + JOURNAL kinds with counts, StoryCards 9 per page with numbered Pagination; state in the URL `?category=<kind>&page=<n>` (`lib/list-params.ts`, shared with Blog). Newsletter band: `components/content/newsletter-band.tsx`. **Provisional:** fact pill chips, the quote figure (lavender-100 panel, primary-400 left rule), the photo placeholder, the trip badge and the band layout and copy. States: intro/story skeletons; profile failure → page ErrorState ("This page isn't set up yet" for `PROFILE_NOT_FOUND`) while the journal and band still render; journal states as on Blog ("No stories in this category yet."). |
 | Post / story page | A narrow reading column (header 720px, body 680px), a 21:9 cover image, the rendered blocks (`P`, `H2`, `PRE`, `QUOTE`, `MD`, `IMAGE`), a subscribe band (source `POST`), then a "Keep reading" grid of 3. Prose and code block styles are **TBD**. Built in `pages/post-page.tsx` + `components/post/`: `post-header.tsx` (back link "All posts" → `/blog` or "Back to journal" → `/about#journal`, sky category Badge, journal location, mono date · read time, `h1`, excerpt), `post-cover.tsx` (21:9; Cloudinary `f_auto,q_auto,c_limit,w_<n>` via `lib/images.ts`, srcset 720/1080/1440/2160, loaded eagerly with `fetchPriority="high"` because it's the LCP element; no cover → gradient placeholder), `block-renderer.tsx` (one BlockRenderer: `P` → `<p>`, `H2` → `<h2>`, `PRE` → `<pre><code>`, `QUOTE` → `<blockquote>`, `MD` → `markdown-block.tsx` (`react-markdown` + `remark-gfm`, lazy-loaded so only posts with a Markdown block download it; plain text with kept line breaks while it loads; `#`–`###` inside it render as `<h3>`, then `h4`–`h6`; lists, tables, inline code, fenced code styled like `PRE`, quotes like `QUOTE`; shared prose link and inline-code classes in `prose-styles.ts`), `IMAGE` → `<figure>` with a lazy `<img>` (width, height, `altText`, srcset 680/1360) and optional `<figcaption>`; text is JSX only, never HTML), `keep-reading.tsx` (BlogCard or StoryCard by `postType`; hidden when empty). **Provisional:** prose, code, quote, Markdown and figure styles. Missing or draft post (`404 POST_NOT_FOUND`) or a malformed slug → "Post not found" view with `noindex`. Head: title, description (excerpt), `og:type/title/description/url`, `og:image` (1200w) only with a cover, `article:published_time`, `twitter:card`. These are set client-side, so link-preview bots that don't run JS won't see them; real previews need prerendering (**TBD**). |
-| Footer            | `bg-dark`, white text. Contents **TBD**. |
+| Footer            | See [SiteFooter](#sitefooter). |
 
 ### Images
 
@@ -687,6 +695,7 @@ The design ships a `tailwind.config.js`. This project uses Tailwind v4, where th
   --font-display: 'Plus Jakarta Sans Variable', system-ui, sans-serif;
   --font-heading: var(--font-display);
   --font-mono: 'Geist Mono Variable', ui-monospace, monospace;
+  --font-script: 'Mynerve', 'Segoe Print', cursive; /* handwritten owner name on the Home hero only */
 
   /* Type scale */
   --text-hero: clamp(64px, 11vw, 136px);
@@ -843,4 +852,4 @@ On dark surfaces the outline is `lavender-300`.
 | Status          | Never by colour alone: badges carry a label (Draft / Published). |
 | Touch targets   | Controls are 40–56px. Raising sm buttons and filter pills to 44px on touch screens is **TBD**. |
 | Headings        | One `h1` per page. Section titles default to `h2`, cards use `h3`. |
-| Skip link       | **TBD**. |
+| Skip link       | "Skip to content" is the first focusable element on every public page: `sr-only` until focused, then fixed at the top left; it targets `#content` (the page area, `tabIndex={-1}`), past the nav. |
